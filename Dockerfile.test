@@ -1,6 +1,13 @@
 # ghcr.io/astral-sh/uv:python3.13-bookworm, pinned by digest. The image has git.
 FROM ghcr.io/astral-sh/uv@sha256:47965cdc9d53a515f68f78241161c901e70051ce428f12e791bd7fe19f6a631a
 ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+# The status line tests run statusline/statusline.sh, which reads its input with jq.
+# They also run it in a comma-decimal locale and in a UTF-8 locale.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends jq locales \
+    && rm -rf /var/lib/apt/lists/* \
+    && sed -i -E 's/^# *((de_DE|en_US)\.UTF-8 UTF-8)/\1/' /etc/locale.gen \
+    && locale-gen
 WORKDIR /app
 COPY . .
 RUN uv sync --locked
