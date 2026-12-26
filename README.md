@@ -1,6 +1,6 @@
 # msnow-claude
 
-Development standards for my repos. The repo holds a Copier template in `template/`. A Claude Code plugin comes later. Issue #33 is the spec, and `docs/adr/0006-plugin-and-plain-template.md` records the decision.
+Development standards for my repos. The repo holds a Copier template in `template/` and a Claude Code plugin in `plugins/msnow/`. Issue #33 is the spec, and `docs/adr/0006-plugin-and-plain-template.md` records the decision.
 
 To render the template into a repo:
 
@@ -11,6 +11,23 @@ uvx copier copy --vcs-ref HEAD gh:misnow1/msnow-claude TARGET
 Use `--vcs-ref HEAD` for now, because the tag `v0.1.0` is the old layout. Ticket #39 tags `v0.2.0`. Until then, run `copier update --vcs-ref HEAD` in a repo that you rendered this way. After that tag, Copier picks the newest tag. Copier keeps the edits that the repo made.
 
 The template gives each repo a `Makefile` with one `check` entry point, a pre-commit config and a file-length check. A CI workflow runs the check. `docs/adr/0005-file-length-with-scc-in-pre-commit.md` explains the check.
+
+## Plugin
+
+The plugin `msnow` holds these parts:
+
+- The `review` skill. It starts three reviewers in parallel on a plan or a diff: standards, spec and correctness.
+- The agents `standards-reviewer`, `spec-reviewer`, `correctness-reviewer` and `issue-reviewer`. Each sets `model: opus` and has no Edit, Write or NotebookEdit tool. Each can still run Bash. Its prompt asks it to use Bash only to read (ADR 0006).
+- The `unslop` skill, with its STE linter. It is an unchanged copy of the skill. The MIT license in `licenses/` covers the material and the linter that it adapts from `asd-ste100-skill`.
+
+Install it once on each machine:
+
+```text
+/plugin marketplace add misnow1/msnow-claude
+/plugin install msnow@msnow-claude
+```
+
+Run the review with `/msnow:review`. Do not pass `model` when you start the reviewers, because a `model` parameter on the call overrides `model: opus`. `CLAUDE_CODE_SUBAGENT_MODEL` does not override it, but `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` does.
 
 ## Status line
 
