@@ -22,3 +22,10 @@ We accept these limits:
 - The shared workflow has no `merge_group` trigger. A repo that turns on a merge queue must add one. The runner is `ubuntu-latest`, as in this repo's own workflow, so the image floats. The setup-uv cache is off, because the job caches nothing that it needs.
 
 The 500-line limit applies to the test files of a repo too. At the time of this decision, two test files of this repo have more than 500 code lines. #18 must split them before it applies the limit here.
+
+Changed by ADR 0006 on 2026-12-25:
+
+- `CONTRIBUTING.md` states the 500-line limit and the `.gitignore` advice that this ADR places in `AGENTS.md`. `AGENTS.md` is a short pointer.
+- The settings file `.github/bootstrap.yml.jinja`, the Go and Rust tickets (#11 and #12) and their slot comments go away. The slot labels in the template name old tickets. Ticket #36 replaces #10, and ticket #38 replaces #13 and #14.
+- The title check of #38 replaces the pull request checks of #13. It still goes in `pull-request.yml` and still needs the `edited` type. The size check is dropped.
+- Ticket #34 deletes the CLI tests. The two test files with more than 500 code lines are among them, so no ticket needs to split them.
