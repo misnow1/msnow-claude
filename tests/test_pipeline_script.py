@@ -305,7 +305,7 @@ def test_script_fails_a_listed_file_that_the_check_would_skip(
     assert REMOVE in result.stdout
 
 
-def test_script_fails_a_listed_file_that_is_gone_even_when_it_gets_no_arguments(
+def test_script_fails_a_listed_file_that_is_gone_even_when_it_is_not_an_argument(
     checker: Checker,
 ) -> None:
     checker.exempt("gone.py\n")

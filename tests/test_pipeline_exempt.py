@@ -63,6 +63,8 @@ def test_a_base_that_is_not_in_the_clone_fails(repo: Path) -> None:
 
     assert result.returncode == 1
     assert f"{UNKNOWN}: not a commit in this clone" in result.stdout
+    assert "shallow" in result.stdout
+    assert "force-push" in result.stdout
 
 
 def test_a_base_that_looks_like_an_option_is_a_usage_error(repo: Path) -> None:
@@ -83,6 +85,19 @@ def test_a_base_with_no_list_passes_even_when_the_change_adds_entries(repo: Path
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert "creates it" in result.stdout
+
+
+def test_no_list_in_the_base_or_the_change_passes_and_does_not_say_it_creates_one(
+    repo: Path,
+) -> None:
+    git(repo, "rm", "-q", LIST)
+    commit_all(repo, "chore: delete the list")
+
+    result = run(repo, base_commit(repo))
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "nothing to compare" in result.stdout
+    assert "creates it" not in result.stdout
 
 
 def test_an_unchanged_list_passes(repo: Path) -> None:

@@ -41,17 +41,22 @@ entries() {
 }
 
 if ! sha=$(git rev-parse --verify --quiet "$base^{commit}"); then
-    echo "$base: not a commit in this clone. Fetch the full history, for example with fetch-depth: 0."
+    echo "$base: not a commit in this clone. The clone may be shallow, or a force-push may have removed the commit."
     exit 1
 fi
 
 if ! git cat-file -e "$sha:$list" 2>/dev/null; then
-    echo "$list: the base has no list, so this change creates it"
+    if [ -f "$list" ]; then
+        echo "$list: the base has no list, so this change creates it"
+    else
+        echo "$list: no list in the base and none in this change, nothing to compare"
+    fi
     exit 0
 fi
 [ -f "$list" ] || exit 0
 
-old=$(git show "$sha:$list" | entries) || exit 1
+old=$(git show "$sha:$list") || exit 1
+old=$(printf '%s\n' "$old" | entries)
 new=$(entries <"$list")
 
 added=$(printf '%s\n' "$new" | while IFS= read -r entry; do
