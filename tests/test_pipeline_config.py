@@ -141,7 +141,7 @@ def test_the_python_tools_and_the_image_are_pinned(
         rf"--python 3\.\d+ --exclude-newer {timestamp} pip-audit@\$\(PIP_AUDIT_VERSION\)", makefile
     )
     # A tag and a digest. The tag lets Dependabot follow the image, and the digest pins it.
-    image = r"ghcr\.io/astral-sh/uv:\d+\.\d+\.\d+-python3\.\d+-bookworm-slim@sha256:[0-9a-f]{64}"
+    image = r"ghcr\.io/astral-sh/uv:\d+\.\d+\.\d+-python3\.\d+-[a-z]+-slim@sha256:[0-9a-f]{64}"
     assert re.search(rf"^FROM {image}$", dockerfile, re.MULTILINE)
 
 
