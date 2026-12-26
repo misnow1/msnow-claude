@@ -10,7 +10,17 @@ uvx copier copy --vcs-ref HEAD gh:misnow1/msnow-claude TARGET
 
 Use `--vcs-ref HEAD` for now, because the tag `v0.1.0` is the old layout. Ticket #39 tags `v0.2.0`. Until then, run `copier update --vcs-ref HEAD` in a repo that you rendered this way. After that tag, Copier picks the newest tag. Copier keeps the edits that the repo made.
 
-The template gives each repo a `Makefile` with one `check` entry point, a pre-commit config and a file-length check. A CI workflow runs the check. `docs/adr/0005-file-length-with-scc-in-pre-commit.md` explains the check.
+The template gives each repo a `Makefile` with one `check` entry point for the static checks, a pre-commit config and a file-length check. A CI workflow runs the check. `docs/adr/0005-file-length-with-scc-in-pre-commit.md` explains the check.
+
+With the language `python`, the template also writes these files:
+
+- `ruff.toml` and `mypy.ini`. Ruff has a complexity limit of 10. mypy is strict.
+- `make/python.mk`. It adds `python-lint`, `python-format` and `python-typecheck` to `make check`. `make python-test` runs the tests in Docker with a coverage report. `make python-audit` runs `pip-audit` on the lockfile. These two targets are not part of `check`.
+- `Dockerfile.test` and `.dockerignore`, for the Docker test.
+- `.github/workflows/python.yml`, with the jobs `python-lint`, `python-typecheck`, `python-audit` and `python-test`.
+- Two pre-commit hooks that call the lint and format targets.
+
+The Python tools come from the dev group of the project: `ruff`, `mypy`, `pytest` and `pytest-cov`. The project needs a `uv.lock`. The template never changes `pyproject.toml`. `docs/adr/0007-python-tools-in-the-template.md` explains these choices.
 
 Old files that are above the limit go in `.file-length-exempt`. The list can only shrink. The check fails for a listed file that now passes or is gone. CI fails a pull request that adds a line. `make exempt-shrinks BASE=<commit>` runs that comparison. The same script, `scripts/check-exempt-shrinks`, can serve other exempt lists.
 

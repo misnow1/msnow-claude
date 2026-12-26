@@ -20,3 +20,19 @@ repos:
         entry: "true"
         files: '^$'
 {%- endif %}
+{%- if "python" in languages %}
+      - id: python-lint
+        name: python lint
+        stages: [pre-commit]
+        language: unsupported
+        entry: make python-lint
+        pass_filenames: false
+        types_or: [python, pyi]
+      - id: python-format
+        name: python format
+        stages: [pre-commit]
+        language: unsupported
+        entry: make python-format
+        pass_filenames: false
+        types_or: [python, pyi]
+{%- endif %}

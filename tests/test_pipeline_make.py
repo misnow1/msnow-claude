@@ -1,10 +1,20 @@
 """The Makefile of the template, run with the make of this machine and a stand-in pre-commit."""
 
+import re
 import shutil
 from pathlib import Path
 
-from conftest import REPO_ROOT, commit_all, git, make_repo
-from pipeline_support import MAKEFILE, make_project, run_make, stub_pre_commit
+from conftest import REPO_ROOT, FixtureTemplate, commit_all, git, make_repo
+from pipeline_support import (
+    MAKEFILE,
+    make_project,
+    rendered_repo,
+    run_make,
+    run_make_with_stubs,
+    stub_pre_commit,
+    stub_tools,
+    tool_calls,
+)
 
 
 def test_check_runs_the_targets_that_each_language_file_adds(tmp_path: Path) -> None:
@@ -149,3 +159,126 @@ def test_check_does_not_run_exempt_shrinks(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert "check-exempt-shrinks" not in result.stdout
+
+
+# --- The Python Make file, with stand-ins for uv, uvx and docker ------------------------------
+
+
+def python_repo(tmp_path: Path, released: FixtureTemplate) -> tuple[Path, Path]:
+    """A repo with the template rendered for Python, and the folder of stand-ins."""
+    repo = rendered_repo(tmp_path, released, ["python"])
+    return repo, stub_tools(tmp_path, "uv", "uvx", "docker")
+
+
+def test_check_runs_the_python_checks_in_the_project_environment(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(repo, bin_dir, "check", f"PRE_COMMIT={stub_pre_commit(tmp_path)}")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    # `python -m` never falls back to a tool of the same name on PATH. `uv run` does.
+    assert tool_calls(bin_dir, "uv") == [
+        "run --locked python -m ruff check .",
+        "run --locked python -m ruff format --check .",
+        "run --locked python -m mypy",
+    ]
+    # The Docker test and the audit run outside `check`.
+    assert tool_calls(bin_dir, "docker") == []
+    assert tool_calls(bin_dir, "uvx") == []
+
+
+def test_check_stops_at_the_first_python_check_that_fails(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(
+        repo, bin_dir, "check", f"PRE_COMMIT={stub_pre_commit(tmp_path)}", fail="uv run"
+    )
+
+    assert result.returncode != 0
+    assert tool_calls(bin_dir, "uv") == ["run --locked python -m ruff check ."]
+
+
+def test_python_test_builds_the_image_and_runs_it_by_its_id(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(repo, bin_dir, "python-test")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    build, run, remove = tool_calls(bin_dir, "docker")
+    assert re.fullmatch(r"build --iidfile \S+ -f Dockerfile\.test \.", build)
+    assert run == "run --rm sha256:fake"
+    assert remove == "rmi sha256:fake"  # no untagged image stays behind
+
+
+def test_python_test_fails_when_the_tests_fail_and_still_removes_the_image(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(repo, bin_dir, "python-test", fail="docker run")
+
+    assert result.returncode != 0
+    assert tool_calls(bin_dir, "docker")[1:] == ["run --rm sha256:fake", "rmi sha256:fake"]
+
+
+def test_python_test_does_not_run_an_image_when_the_build_fails(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(repo, bin_dir, "python-test", fail="docker build")
+
+    assert result.returncode != 0
+    # A failed build writes no image ID, so nothing runs and nothing is removed.
+    assert [call.split()[0] for call in tool_calls(bin_dir, "docker")] == ["build"]
+
+
+def test_python_audit_exports_the_lock_and_audits_that_file(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(repo, bin_dir, "python-audit")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    (export,) = tool_calls(bin_dir, "uv")
+    flags = (
+        "--locked --no-emit-project --no-emit-workspace --no-emit-local --no-hashes "
+        "--all-extras --all-groups --quiet"
+    )
+    exported = re.fullmatch(rf"export {flags} -o (\S+)", export)
+    assert exported, export
+    (audit,) = tool_calls(bin_dir, "uvx")
+    assert re.fullmatch(
+        r"--python 3\.\d+ --exclude-newer \S+ pip-audit@\d+\.\d+\.\d+ --disable-pip --no-deps -r "
+        + re.escape(exported[1]),
+        audit,
+    ), audit
+
+
+def test_python_audit_fails_when_the_audit_finds_something(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(repo, bin_dir, "python-audit", fail="uvx --python")
+
+    assert result.returncode != 0
+    assert len(tool_calls(bin_dir, "uvx")) == 1
+
+
+def test_python_audit_does_not_audit_when_the_export_fails(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(repo, bin_dir, "python-audit", fail="uv export")
+
+    assert result.returncode != 0
+    assert tool_calls(bin_dir, "uvx") == []
