@@ -13,19 +13,23 @@ name: automerge
 # The two steps use different tokens. The first step reads the checks with GITHUB_TOKEN. The second
 # step merges with the secret PR_UPDATE_TOKEN, a token that you create by hand (CONTRIBUTING.md).
 # A merge with GITHUB_TOKEN would not start the workflows on the default branch.
-# No step runs code of a pull request.
+#
+# This workflow has no uses: line, so no action version runs before the merge step has the token.
+# A Dependabot bump of an action could otherwise merge here without a review, and that action
+# could then take the token. The rule script comes from the default branch, and no step runs code
+# of a pull request.
 
 on:
   # Sweep when a check workflow finishes. The workflow that finishes last makes the pull request green.
   workflow_run:
     workflows: [Shared checks, Python checks]
     types: [completed]
-  # A safety net for anything that the event missed.
+  # The schedule merges a pull request that no workflow_run event merged.
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
 
-# Two sweeps must not race on the same pull request.
+# Only one sweep runs at a time, so two runs cannot merge the same pull request.
 concurrency:
   group: automerge
   cancel-in-progress: false
@@ -44,10 +48,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
       - name: Classify open pull requests
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -55,6 +55,9 @@ jobs:
         run: |
           set -euo pipefail
           base=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)
+          gh api -H 'Accept: application/vnd.github.raw' \
+              "repos/$REPO/contents/scripts/dependabot-patch-only?ref=$base" \
+              > "$RUNNER_TEMP/dependabot-patch-only"
           gh pr list --repo "$REPO" --base "$base" --state open --limit 100 \
               --json number,author,isDraft,mergeable,headRefOid,statusCheckRollup \
               > "$RUNNER_TEMP/prs.json"
@@ -62,7 +65,7 @@ jobs:
           # A check run has a status and a conclusion. An older status has only a state. Both
           # become one status and one result. Only a finished check with a pass counts as green.
           # The check of this workflow is in the rollup of the pull request and is still running,
-          # so the filter leaves it out by workflow name and by job name.
+          # so the filter leaves out the check that has both its workflow name and its job name.
           jq -r '
             def norm:
               {
@@ -73,8 +76,8 @@ jobs:
               };
             def rollup:
               [ (.statusCheckRollup // [])[]
-                | select((.workflowName // "") != "automerge")
-                | select((.name // "") != "sweep") ] as $checks
+                | select(((.workflowName // "") == "automerge" and (.name // "") == "sweep") | not) ]
+              as $checks
               | if ($checks | length) == 0 then "no-checks"
                 elif all($checks[] | norm;
                          .status == "COMPLETED"
@@ -105,7 +108,7 @@ jobs:
                       --jq '.[].commit.message + "\u001e"' </dev/null)
                   if [ "$only_dependabot" = 0 ]; then
                       verdict="held: a commit is not from Dependabot"
-                  elif ! printf '%s\n' "$messages" | sh scripts/dependabot-patch-only commits >/dev/null; then
+                  elif ! printf '%s\n' "$messages" | sh "$RUNNER_TEMP/dependabot-patch-only" commits >/dev/null; then
                       verdict="held: an update is not a patch"
                   else
                       printf '%s\t%s\n' "$num" "$sha" >> "$RUNNER_TEMP/ready.tsv"

@@ -19,6 +19,9 @@ BOT = "dependabot[bot]"
 REQUIRED_RULE = [{"type": "required_status_checks"}]
 
 
+PATCH_COMMIT = {"author": {"login": BOT}, "commit": {"message": message(("a", PATCH))}}
+
+
 class Workflow:
     """A rendered repo and a stand-in `gh`. Run one `run:` step of a workflow by its name."""
 
@@ -160,9 +163,18 @@ def file(name: str, previous: str | None = None) -> dict[str, str]:
     return {"filename": name, "previous_filename": previous} if previous else {"filename": name}
 
 
-def guard(workflow: Workflow, *files: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    workflow.gh.set_state(pr_files={"5": list(files)})
-    return workflow.run(GUARD, GH_TOKEN="t", NUMBER="5", PR_URL=URL)
+def guard(
+    workflow: Workflow,
+    *files: dict[str, str],
+    commits: list[dict[str, Any]] | None = None,
+    head: str = "abc",
+) -> subprocess.CompletedProcess[str]:
+    workflow.gh.set_state(
+        pr_files={"5": list(files)},
+        commits={"5": commits if commits is not None else [PATCH_COMMIT]},
+        pulls={"5": {"head": {"sha": head}}},
+    )
+    return workflow.run(GUARD, GH_TOKEN="t", NUMBER="5", PR_URL=URL, HEAD_SHA="abc")
 
 
 def verdict(workflow: Workflow) -> str:
@@ -205,10 +217,32 @@ def test_a_pull_request_that_changes_the_workflow_or_the_rule_is_held_and_auto_m
     assert "held" in result.stdout
 
 
+@pytest.mark.parametrize(
+    ("commits", "head"),
+    [
+        ([PATCH_COMMIT, {"author": {"login": "someone"}, "commit": {"message": "fix: x"}}], "abc"),
+        ([{"author": None, "commit": {"message": "fix: x"}}], "abc"),
+        ([], "abc"),
+        ([PATCH_COMMIT], "newer"),
+    ],
+    ids=["a commit of a person", "a commit with no author", "no commit", "a head that moved"],
+)
+def test_a_pull_request_with_a_foreign_commit_or_a_moved_head_is_held(
+    native: Workflow, commits: list[dict[str, Any]], head: str
+) -> None:
+    result = guard(native, file("uv.lock"), commits=commits, head=head)
+
+    assert result.returncode == 0, result.stderr
+    assert verdict(native) == "safe=false"
+    assert native.merges() == [["pr", "merge", "--disable-auto", URL]]
+    assert "held" in result.stdout
+
+
 def test_a_failed_file_list_fails_the_guard_and_writes_no_verdict(native: Workflow) -> None:
+    native.gh.set_state(commits={"5": [PATCH_COMMIT]}, pulls={"5": {"head": {"sha": "abc"}}})
     native.gh.fail("GET", "repos/o/r/pulls/5/files", 500, "boom")
 
-    result = native.run(GUARD, GH_TOKEN="t", NUMBER="5", PR_URL=URL)
+    result = native.run(GUARD, GH_TOKEN="t", NUMBER="5", PR_URL=URL, HEAD_SHA="abc")
 
     assert result.returncode != 0
     assert not (native.temp / "output").exists()
@@ -236,7 +270,6 @@ GREEN = [
         "workflowName": "Shared checks",
     }
 ]
-PATCH_COMMIT = {"author": {"login": BOT}, "commit": {"message": message(("a", PATCH))}}
 
 
 def pull(number: int = 7, **fields: Any) -> dict[str, Any]:
@@ -258,8 +291,11 @@ class Sweep(Workflow):
         commits: dict[int, list[dict[str, Any]]] | None = None,
         token: str = "t",
     ) -> subprocess.CompletedProcess[str]:
+        rule = (self.target / "scripts" / "dependabot-patch-only").read_text()
         self.gh.set_state(
-            pr_list=list(prs), commits={str(n): c for n, c in (commits or {}).items()}
+            pr_list=list(prs),
+            commits={str(n): c for n, c in (commits or {}).items()},
+            files={"scripts/dependabot-patch-only": rule},
         )
         first = self.run(CLASSIFY, GH_TOKEN="t")
         assert first.returncode == 0, first.stderr
@@ -344,6 +380,24 @@ def test_a_pull_request_that_is_not_green_is_left_alone(
     swept.sweep(pull(7, **fields), commits={7: [PATCH_COMMIT]})
 
     assert swept.merges() == []
+
+
+def test_a_failed_check_that_is_named_sweep_in_another_workflow_still_blocks(swept: Sweep) -> None:
+    other = {"name": "sweep", "status": "COMPLETED", "conclusion": "FAILURE", "workflowName": "x"}
+
+    swept.sweep(pull(7, statusCheckRollup=[*GREEN, other]), commits={7: [PATCH_COMMIT]})
+
+    assert swept.merges() == []
+
+
+def test_the_rule_script_is_read_from_the_default_branch_and_not_from_a_checkout(
+    swept: Sweep,
+) -> None:
+    swept.sweep(pull(7), commits={7: [PATCH_COMMIT]})
+
+    assert "repos/o/r/contents/scripts/dependabot-patch-only?ref=trunk" in [
+        call.path for call in swept.gh.calls()
+    ]
 
 
 def test_the_check_of_the_sweep_itself_does_not_block_a_merge(swept: Sweep) -> None:

@@ -29,7 +29,7 @@ check_types() {
         count=$((count + 1))
         if [ "$line" != "$PATCH" ]; then
             held=1
-            echo "held: update type ${line:-(blank)}"
+            printf 'held: update type %s\n' "${line:-(blank)}"
         fi
     done
     if [ "$count" -eq 0 ]; then

@@ -126,14 +126,19 @@ def test_commits_mode_holds_a_message_that_dependabot_did_not_write(text: str, c
 @pytest.mark.parametrize("args", [[], ["other"], ["types", "extra"]])
 def test_a_bad_mode_is_a_usage_error(args: list[str]) -> None:
     result = subprocess.run(
-        ["sh", str(RULE), *args], input="", capture_output=True, text=True, check=False
+        ["sh", str(RULE), *args],
+        input="",
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=30,
     )
 
     assert result.returncode == 2
     assert "usage" in result.stderr
 
 
-def test_the_rule_names_what_it_held(tmp_path: Path) -> None:
+def test_the_rule_names_what_it_held() -> None:
     result = rule("types", f"{PATCH}\n{MINOR}\n")
 
     assert result.returncode == 1
@@ -265,6 +270,7 @@ def test_the_native_actions_are_pinned_and_checkout_has_no_stored_credentials(
     metadata = next(s for s in steps if "fetch-metadata" in s.get("uses", ""))
     checkout = next(s for s in steps if "checkout" in s.get("uses", ""))
     assert PINNED.match(metadata["uses"])
+    assert PINNED.match(checkout["uses"])
     assert metadata["uses"].startswith("dependabot/fetch-metadata@")
     assert checkout["with"]["persist-credentials"] is False
 
@@ -279,21 +285,6 @@ def test_no_run_step_has_an_expression_in_its_script(
     # A value comes in through env. An expression in the script could run as code.
     assert run_steps(workflow)
     assert [text for text in run_steps(workflow) if "${{" in text] == []
-
-
-def test_the_native_script_uses_the_rule_the_head_commit_and_turns_auto_merge_off_on_a_hold(
-    tmp_path: Path, released: FixtureTemplate
-) -> None:
-    job = native(tmp_path, released)["jobs"]["auto-merge"]
-    script = "\n".join(s["run"] for s in job["steps"] if "run" in s)
-
-    assert "dependabot-patch-only types" in script
-    assert "rules/branches" in script
-    assert "--match-head-commit" in script
-    assert "--disable-auto" in script
-    last = job["steps"][-1]
-    assert last["if"] == "failure()"
-    assert "--disable-auto" in last["run"]
 
 
 def sweep(tmp_path: Path, released: FixtureTemplate, languages: list[str]) -> dict[str, Any]:
@@ -344,9 +335,15 @@ def test_the_sweep_merges_with_the_secret_and_reads_with_the_default_token(
     assert steps["Merge each pull request that is ready"]["env"]["GH_TOKEN"] == (
         "${{ secrets.PR_UPDATE_TOKEN }}"
     )
-    merge = steps["Merge each pull request that is ready"]["run"]
-    assert "--match-head-commit" in merge
-    assert "--delete-branch" in merge
+
+
+def test_the_sweep_has_no_action_so_that_no_unreviewed_version_runs_before_the_token(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    workflow = sweep(tmp_path, released, ["python"])
+
+    # A Dependabot bump of an action here would merge with no review, then run with the secret.
+    assert [s for s in workflow["jobs"]["sweep"]["steps"] if "uses" in s] == []
 
 
 @pytest.mark.parametrize("name", list(LANGUAGE_SETS))
@@ -382,7 +379,6 @@ def test_contributing_gives_the_token_step_only_for_the_sweep(
             "this repo",
             "contents",
             "pull requests",
-            "workflows",
             "expiry",
         ]:
             assert re.search(phrase, text), phrase

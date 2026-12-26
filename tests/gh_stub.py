@@ -8,7 +8,8 @@ The stand-in acts like the real command where the script can see it:
 - Labels and rulesets that a POST creates stay in the state for the next call and the next run.
 - The workflows of the template also call `gh pr list`, `gh pr merge` and `gh repo view`. The state
   holds what they print: `pr_list`, `default_branch` and `branch_rules`. It also holds `commits`
-  and `pr_files`, by PR number.
+  and `pr_files`, by PR number. `pulls` holds the object of a pull request, and `files` holds the
+  raw text of a file by path.
 """
 
 import json
@@ -45,6 +46,8 @@ def parse(argv):
         elif arg == "--input":
             next(it)
             call["flags"].append("--input")
+        elif arg == "-H":
+            next(it)
         elif arg == "--jq":
             call["jq"] = next(it)
             call["flags"].append("--jq")
@@ -83,6 +86,10 @@ def handle(method, rest, data, state):
         return ruleset
     if base.startswith("rules/branches/"):
         return state["branch_rules"]
+    if base.startswith("pulls/") and base.count("/") == 1:
+        return state["pulls"].get(base.split("/")[1], {})
+    if base.startswith("contents/"):
+        return {"raw": state["files"][base.split("/", 1)[1]]}
     if base.startswith("pulls/") and base.endswith("/files"):
         return state["pr_files"].get(base.split("/")[1], [])
     if base.startswith("pulls/") and base.endswith("/commits"):
@@ -136,6 +143,8 @@ state = {
     "branch_rules": [],
     "commits": {},
     "pr_files": {},
+    "files": {},
+    "pulls": {},
 }
 if STATE.exists():
     state.update(json.loads(STATE.read_text()))
@@ -149,6 +158,9 @@ if failure:
 owner, name, *rest = call["path"].split("/")[1:]
 result = handle(call["method"], "/".join(rest), data, state)
 STATE.write_text(json.dumps(state))
+if "raw" in result and set(result) == {"raw"}:
+    sys.stdout.write(result["raw"])
+    sys.exit(0)
 text = json.dumps(result)
 if call["jq"]:
     text = subprocess.run(

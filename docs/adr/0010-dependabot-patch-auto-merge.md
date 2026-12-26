@@ -18,12 +18,12 @@ It amends ADR 0007. That ADR says that the tag of the uv image lets Dependabot f
 `dependabot-auto-merge.yml` turns on GitHub auto-merge. Auto-merge then waits for the required checks of the ruleset from ADR 0009. It has two jobs, `guard` and `auto-merge`.
 
 - The trigger is `pull_request`. The first design used `pull_request_target`, because that event runs the workflow file of the base branch. GitHub blocks that event on public repos by default. A workflow with it fails with `startup_failure` until the owner sets an Actions policy that allows it. A live run on a public repo showed this. A policy that allows the event loosens a default for the whole repo, so the template does not ask for it.
-- A `pull_request` run uses the workflow file of the merge commit of the pull request. A Dependabot bump of `dependabot/fetch-metadata` or `actions/checkout` would then run its new version with a write token, before anyone reviews it. The `guard` job stops that. It uses no action and reads the file list of the pull request through `gh api`. It holds a pull request that changes `dependabot-auto-merge.yml` or `scripts/dependabot-patch-only`, under both names when the file is renamed. It also holds a pull request with an empty file list.
+- A `pull_request` run uses the workflow file of the merge commit of the pull request. A Dependabot bump of `dependabot/fetch-metadata` or `actions/checkout` would then run its new version with a write token, before anyone reviews it. The `guard` job stops that. It uses no action and reads the pull request through `gh api`. It holds a pull request that changes `dependabot-auto-merge.yml` or `scripts/dependabot-patch-only`. A renamed file counts under both names. It holds a pull request in three more cases. The file list is empty. The head differs from the head of the event. A commit is not from Dependabot. The metadata action reads only the first commit, so the guard checks each commit.
 - The `auto-merge` job has `needs: guard` and runs only when the guard sets `safe` to `true`. A skipped job runs no action, so the new version never starts. Dependabot changes only the `uses:` lines, so it cannot change the text of the guard.
 - Both jobs need `contents: write` and `pull-requests: write`. The guard turns auto-merge off for a held pull request. The workflow has `contents: read`, and each job adds the rest.
 - `gh pr merge --auto` merges a clean pull request at once. So the `auto-merge` job first reads `rules/branches/<base>`. When no rule requires a status check, it holds the pull request. This covers a repo where nobody has run `scripts/github-settings` yet.
 - The job passes `--match-head-commit`, with the commit that the metadata step read. A newer head does not inherit the decision.
-- A held pull request gets `gh pr merge --disable-auto`. A last step with `if: failure()` in each job does the same. The metadata action fails when a commit is not from Dependabot. An earlier auto-merge could stay on after someone with write access pushes to the branch.
+- A held pull request gets `gh pr merge --disable-auto`. A last step with `if: failure()` in each job does the same. GitHub keeps auto-merge on when Dependabot pushes a new head. So the guard of the new head must turn it off. This is a race with the required checks, and we accept it for now (see "Limits we accept").
 - The merge uses `GITHUB_TOKEN`. GitHub does not start the push workflows for a push by that token. So the push to the default branch has no CI run of its own. We accept this, because the pull request already passed the same checks.
 
 ## The sweep path
@@ -38,6 +38,7 @@ It amends ADR 0007. That ADR says that the tag of the uv image lets Dependabot f
   - It passes `--match-head-commit` with the head that it classified.
   - It fails when the secret `PR_UPDATE_TOKEN` is empty. The original only warned.
 - The read step uses `GITHUB_TOKEN`, and the merge step uses `PR_UPDATE_TOKEN`. A merge with `GITHUB_TOKEN` does not start the workflows on the default branch. `CONTRIBUTING.md` gives the manual steps to create the token.
+- The workflow has no `uses:` line. Dependabot bumps `uses:` lines. A bump of an action in this workflow could merge with no review. That action would then run before the merge step, and it could take `PR_UPDATE_TOKEN`. A review of the first design found this. The classify step reads the rule script from the default branch through `gh api`, because it has no checkout.
 - The workflow has no `pull_request_target` trigger and runs no code of a pull request.
 
 ## The Dependabot config
@@ -50,15 +51,17 @@ It amends ADR 0007. That ADR says that the tag of the uv image lets Dependabot f
 ## Limits we accept
 
 - A digest refresh of the uv image has no update type. The workflows hold it, and a person merges it.
-- A `github-actions` bump changes files in `.github/workflows`. The token for the sweep therefore also gets the permission Workflows. The live check could not test the token without it. See "The live check".
+- The guard of the native path turns auto-merge off only after the new head starts. The required checks run in the same time. A required check for the guard would close this gap, but it also needs a change to the settings script. A person must review the change, so we left it out.
 - The sweep needs a token that expires. Someone must create a new one before the date.
 - The `workflow_run` trigger may not give the secret to a run that a Dependabot pull request caused. The live check did not settle this. The schedule still sweeps every six hours.
+- The sweep reads the first 100 open pull requests of the default branch.
 
 ## The live check
 
 We ran the template on two scratch repos, one public with the answer `native` and one private on the free plan with the answer `sweep`. Dependabot accepted `dependabot.yml` on both. On each it opened one patch pull request and one minor pull request, with the planned titles and group names.
 
 - **Native, public repo.** The patch pull request for `actions/checkout` merged by itself after the required check passed. The minor pull request for `astral-sh/setup-uv` stayed open, and the log says that the update is not a patch. The first design, with `pull_request_target`, ended in `startup_failure` on this repo. That is why the trigger is now `pull_request` with the `guard` job.
-- **Sweep, private repo.** The run named the patch pull request as ready and held the minor one. The merge failed until the token had write access to contents and pull requests. A manual run of the workflow then merged the patch pull request. The token had the permission Workflows at that time.
-- **Not settled.** A merge from the `workflow_run` trigger did not happen, because Dependabot opened no second patch pull request. We do not know whether a `workflow_run` run gets the secret. We also do not know whether a token without the permission Workflows can merge a `github-actions` bump.
+- **Sweep, private repo.** The run named the patch pull request as ready and held the minor one. The merge failed until the token had write access to contents and pull requests. A manual run of the workflow then merged the patch pull request. 
+- **Workflows permission.** The token had write access to contents and pull requests only. With it, a manual probe merged a pull request that changed a workflow file. So the token does not need the permission Workflows.
+- **Not settled.** A merge from the `workflow_run` trigger did not happen, because Dependabot opened no second patch pull request. We do not know whether a `workflow_run` run gets the secret.
 - **Free plan.** On the private repo, the settings script skipped the ruleset, secret scanning and `allow_auto_merge`, as designed. The answer `native` there exits 1 and names `sweep`.
