@@ -64,8 +64,9 @@ jobs:
 
           # A check run has a status and a conclusion. An older status has only a state. Both
           # become one status and one result. Only a finished check with a pass counts as green.
-          # The check of this workflow is in the rollup of the pull request and is still running,
-          # so the filter leaves out the check that has both its workflow name and its job name.
+          # The rollup of the pull request holds the check of this workflow, and that check is still
+          # running. The filter removes each check whose workflow name is automerge. It also removes
+          # a check that is named sweep and has no workflow name.
           jq -r '
             def norm:
               {
@@ -76,8 +77,9 @@ jobs:
               };
             def rollup:
               [ (.statusCheckRollup // [])[]
-                | select(((.workflowName // "") == "automerge" and (.name // "") == "sweep") | not) ]
-              as $checks
+                | select(((.workflowName // "") == "automerge"
+                          or ((.name // "") == "sweep" and (.workflowName // "") == ""))
+                         | not) ] as $checks
               | if ($checks | length) == 0 then "no-checks"
                 elif all($checks[] | norm;
                          .status == "COMPLETED"

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 STUB = r"""#!PYTHON
+import base64
 import json
 import subprocess
 import sys
@@ -38,7 +39,7 @@ def fail(status, message, payload=None):
 
 
 def parse(argv):
-    call = {"method": "GET", "path": None, "flags": [], "jq": None}
+    call = {"method": "GET", "path": None, "flags": [], "jq": None, "raw": False}
     it = iter(argv)
     for arg in it:
         if arg == "-X":
@@ -47,7 +48,7 @@ def parse(argv):
             next(it)
             call["flags"].append("--input")
         elif arg == "-H":
-            next(it)
+            call["raw"] = call["raw"] or "raw" in next(it)
         elif arg == "--jq":
             call["jq"] = next(it)
             call["flags"].append("--jq")
@@ -58,7 +59,7 @@ def parse(argv):
     return call
 
 
-def handle(method, rest, data, state):
+def handle(method, rest, data, state, raw=False):
     base = rest.split("?")[0]
     if base == "":
         if method == "PATCH":
@@ -89,7 +90,10 @@ def handle(method, rest, data, state):
     if base.startswith("pulls/") and base.count("/") == 1:
         return state["pulls"].get(base.split("/")[1], {})
     if base.startswith("contents/"):
-        return {"raw": state["files"][base.split("/", 1)[1]]}
+        text = state["files"][base.split("/", 1)[1]]
+        if raw:
+            return {"raw": text}
+        return {"content": base64.b64encode(text.encode()).decode(), "encoding": "base64"}
     if base.startswith("pulls/") and base.endswith("/files"):
         return state["pr_files"].get(base.split("/")[1], [])
     if base.startswith("pulls/") and base.endswith("/commits"):
@@ -156,7 +160,7 @@ for item in state["fail_when"]:
 if failure:
     fail(failure["status"], failure.get("message", "failed"), failure.get("payload"))
 owner, name, *rest = call["path"].split("/")[1:]
-result = handle(call["method"], "/".join(rest), data, state)
+result = handle(call["method"], "/".join(rest), data, state, call["raw"])
 STATE.write_text(json.dumps(state))
 if "raw" in result and set(result) == {"raw"}:
     sys.stdout.write(result["raw"])

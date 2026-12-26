@@ -290,8 +290,9 @@ class Sweep(Workflow):
         *prs: dict[str, Any],
         commits: dict[int, list[dict[str, Any]]] | None = None,
         token: str = "t",
+        rule: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
-        rule = (self.target / "scripts" / "dependabot-patch-only").read_text()
+        rule = rule or (self.target / "scripts" / "dependabot-patch-only").read_text()
         self.gh.set_state(
             pr_list=list(prs),
             commits={str(n): c for n, c in (commits or {}).items()},
@@ -390,14 +391,28 @@ def test_a_failed_check_that_is_named_sweep_in_another_workflow_still_blocks(swe
     assert swept.merges() == []
 
 
-def test_the_rule_script_is_read_from_the_default_branch_and_not_from_a_checkout(
-    swept: Sweep,
-) -> None:
+def test_the_rule_script_is_read_from_the_default_branch(swept: Sweep) -> None:
     swept.sweep(pull(7), commits={7: [PATCH_COMMIT]})
 
     assert "repos/o/r/contents/scripts/dependabot-patch-only?ref=trunk" in [
         call.path for call in swept.gh.calls()
     ]
+
+
+def test_the_copy_from_the_default_branch_is_the_rule_that_runs(swept: Sweep) -> None:
+    always_holds = "#!/bin/sh\ncat >/dev/null\nexit 1\n"
+
+    swept.sweep(pull(7), commits={7: [PATCH_COMMIT]}, rule=always_holds)
+
+    assert swept.merges() == []
+
+
+def test_a_check_of_the_sweep_with_no_workflow_name_does_not_block_a_merge(swept: Sweep) -> None:
+    own = {"name": "sweep", "status": "IN_PROGRESS", "conclusion": ""}
+
+    swept.sweep(pull(7, statusCheckRollup=[*GREEN, own]), commits={7: [PATCH_COMMIT]})
+
+    assert swept.merged() == ["7"]
 
 
 def test_the_check_of_the_sweep_itself_does_not_block_a_merge(swept: Sweep) -> None:

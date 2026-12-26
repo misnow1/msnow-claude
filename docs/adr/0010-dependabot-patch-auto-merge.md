@@ -32,11 +32,15 @@ It amends ADR 0007. That ADR says that the tag of the uv image lets Dependabot f
 
 - It runs after `Shared checks` and `Python checks`, every six hours, and on request. The names are the `name:` of the workflows. A test fails when a workflow with a required check is missing from the list.
 - It merges a pull request only when the author is Dependabot, the pull request is not a draft, and it has no conflict. It must have at least one check, and each check must finish with a pass. Each commit must also have the author `dependabot[bot]`. The rule script then reads the messages.
-- It differs from the original in four ways.
+- It differs from the original in these ways.
   - It has no `labeled` trigger and no `automerge` label path, so it cannot merge a pull request of a person.
   - It has no hold for Docker, because the rule holds each update with no type.
   - It passes `--match-head-commit` with the head that it classified.
   - It fails when the secret `PR_UPDATE_TOKEN` is empty. The original only warned.
+  - It checks the author of each commit.
+  - It reads the default branch of the repo, where the original has `main`.
+  - It has no checkout and no action, as the next bullets explain.
+  - It removes its own check from the rollup by workflow name. It also removes a check that is named `sweep` and has no workflow name. The original removes each check named `sweep`.
 - The read step uses `GITHUB_TOKEN`, and the merge step uses `PR_UPDATE_TOKEN`. A merge with `GITHUB_TOKEN` does not start the workflows on the default branch. `CONTRIBUTING.md` gives the manual steps to create the token.
 - The workflow has no `uses:` line. Dependabot bumps `uses:` lines. A bump of an action in this workflow could merge with no review. That action would then run before the merge step, and it could take `PR_UPDATE_TOKEN`. A review of the first design found this. The classify step reads the rule script from the default branch through `gh api`, because it has no checkout.
 - The workflow has no `pull_request_target` trigger and runs no code of a pull request.
@@ -55,13 +59,14 @@ It amends ADR 0007. That ADR says that the tag of the uv image lets Dependabot f
 - The sweep needs a token that expires. Someone must create a new one before the date.
 - The `workflow_run` trigger may not give the secret to a run that a Dependabot pull request caused. The live check did not settle this. The schedule still sweeps every six hours.
 - The sweep reads the first 100 open pull requests of the default branch.
+- A patch update of an action that the native workflow uses changes `dependabot-auto-merge.yml`. The guard holds that pull request, with each other update in the same group. A person merges it.
 
 ## The live check
 
 We ran the template on two scratch repos, one public with the answer `native` and one private on the free plan with the answer `sweep`. Dependabot accepted `dependabot.yml` on both. On each it opened one patch pull request and one minor pull request, with the planned titles and group names.
 
 - **Native, public repo.** The patch pull request for `actions/checkout` merged by itself after the required check passed. The minor pull request for `astral-sh/setup-uv` stayed open, and the log says that the update is not a patch. The first design, with `pull_request_target`, ended in `startup_failure` on this repo. That is why the trigger is now `pull_request` with the `guard` job.
-- **Sweep, private repo.** The run named the patch pull request as ready and held the minor one. The merge failed until the token had write access to contents and pull requests. A manual run of the workflow then merged the patch pull request. 
+- **Sweep, private repo.** The run named the patch pull request as ready and held the minor one. The merge failed until the token had write access to contents and pull requests. A manual run of the workflow then merged the patch pull request.
 - **Workflows permission.** The token had write access to contents and pull requests only. With it, a manual probe merged a pull request that changed a workflow file. So the token does not need the permission Workflows.
 - **Not settled.** A merge from the `workflow_run` trigger did not happen, because Dependabot opened no second patch pull request. We do not know whether a `workflow_run` run gets the secret.
 - **Free plan.** On the private repo, the settings script skipped the ruleset, secret scanning and `allow_auto_merge`, as designed. The answer `native` there exits 1 and names `sweep`.
