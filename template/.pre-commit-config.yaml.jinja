@@ -1,4 +1,4 @@
-{% set types = (["python", "pyi"] if "python" in languages else []) + (["go"] if "go" in languages else []) + (["rust"] if "rust" in languages else []) -%}
+{% set types = ["python", "pyi"] if "python" in languages else [] -%}
 minimum_pre_commit_version: "4.4.0"
 default_install_hook_types: [pre-commit, commit-msg]
 repos:
@@ -20,8 +20,3 @@ repos:
         entry: "true"
         files: '^$'
 {%- endif %}
-{#- python (#10): add your own `- repo:` entry at indent 2 below this line #}
-{#- go (#11): add your own `- repo:` entry at indent 2 below this line #}
-{#- rust (#12): add your own `- repo:` entry at indent 2 below this line #}
-{#- docs (#14): add your own `- repo:` entry at indent 2 below this line #}
-{#- pull request checks (#13): add your own `- repo:` entry at indent 2 below this line #}

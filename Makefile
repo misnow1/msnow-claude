@@ -12,5 +12,5 @@ typecheck:
 	uv run --locked mypy
 
 test:
-	docker build -q -f Dockerfile.test -t msnow-bootstrap-test .
-	docker run --rm msnow-bootstrap-test
+	docker build -q -f Dockerfile.test -t msnow-claude-test .
+	docker run --rm msnow-claude-test

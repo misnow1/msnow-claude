@@ -1,38 +1,23 @@
-"""Helpers for the pipeline tests: repos with the template applied, make, and the real tools."""
+"""Helpers for the pipeline tests: repos with the template rendered, make, and the real tools."""
 
 import os
 import re
 import subprocess
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import yaml
-from conftest import BOOTSTRAP, GIT_ENV, REPO_ROOT, FixtureTemplate, commit_all, git, make_repo
+from conftest import GIT_ENV, REPO_ROOT, FixtureTemplate, commit_all, git, make_repo, render
 
-Apply = Callable[..., subprocess.CompletedProcess[str]]
-
-MARKERS = {"python": "pyproject.toml", "go": "go.mod", "rust": "Cargo.toml"}
-TYPES = {"python": ["python", "pyi"], "go": ["go"], "rust": ["rust"]}
-LANGUAGE_SETS = {
-    "none": [],
-    "python": ["python"],
-    "go": ["go"],
-    "rust": ["rust"],
-    "mixed": ["python", "go", "rust"],
-}
+TYPES = {"python": ["python", "pyi"]}
+LANGUAGE_SETS = {"none": [], "python": ["python"]}
 
 
-def applied_repo(
-    tmp_path: Path, released: FixtureTemplate, run_apply: Apply, languages: list[str]
-) -> Path:
-    """A repo that has the marker file of each language, committed, with the template applied."""
+def rendered_repo(tmp_path: Path, released: FixtureTemplate, languages: list[str]) -> Path:
+    """A new repo with the template rendered for the languages."""
     target = make_repo(tmp_path / "repo")
-    for language in languages:
-        (target / MARKERS[language]).write_text("")
-    commit_all(target)
-    result = run_apply(target, released.path)
-    assert result.returncode == 0, result.stderr
+    render(released.path, target, languages)
     return target
 
 
@@ -88,18 +73,14 @@ def make_project(tmp_path: Path) -> Path:
 
 def code(language: str, lines: int) -> str:
     """Source text of a language with exactly `lines` code lines."""
-    if language == "go":
-        return "package p\n" + "".join(f"var x{i} = {i}\n" for i in range(lines - 1))
-    if language == "rust":
-        return "".join(f"const X{i}: u32 = {i};\n" for i in range(lines))
     return "".join(f"x{i} = {i}\n" for i in range(lines))
 
 
-BIG = {"python": "big.py", "go": "big.go", "rust": "big.rs"}
+BIG = {"python": "big.py"}
 
 
 class Project:
-    """A repo that `bootstrap apply` filled, and committed. Tests add files and call make."""
+    """A repo with the template rendered, and committed. Tests add files and call make."""
 
     def __init__(self, root: Path, base: str) -> None:
         self.root = root
@@ -149,7 +130,7 @@ class Project:
 
 
 class Projects:
-    """Apply the template once for each set of languages, and hand the repos out."""
+    """Render the template once for each set of languages, and hand the repos out."""
 
     def __init__(self, template: FixtureTemplate, root: Path) -> None:
         self.template = template
@@ -159,19 +140,7 @@ class Projects:
     def get(self, name: str) -> Project:
         if name not in self.made:
             repo = make_repo(self.root / name)
-            for language in LANGUAGE_SETS[name]:
-                (repo / MARKERS[language]).write_text("")
-            commit_all(repo)
-            result = subprocess.run(
-                [str(BOOTSTRAP), "apply", str(repo), "--template", str(self.template.path)],
-                env={**os.environ, **GIT_ENV},
-                capture_output=True,
-                text=True,
-                check=False,
-                stdin=subprocess.DEVNULL,
-                timeout=120,
-            )
-            assert result.returncode == 0, result.stderr
+            render(self.template.path, repo, LANGUAGE_SETS[name])
             commit_all(repo)
             self.made[name] = Project(repo, git(repo, "rev-parse", "HEAD").strip())
         return self.made[name]

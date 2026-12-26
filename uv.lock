@@ -355,38 +355,28 @@ wheels = [
 ]
 
 [[package]]
-name = "msnow-bootstrap"
+name = "msnow-claude"
 version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "copier" },
-    { name = "packaging" },
-    { name = "pydantic" },
-    { name = "pyyaml" },
-]
+source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
-    { name = "jinja2" },
+    { name = "copier" },
     { name = "mypy" },
     { name = "pytest" },
+    { name = "pyyaml" },
     { name = "ruff" },
     { name = "types-pyyaml" },
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "copier", specifier = ">=9.19,<9.20" },
-    { name = "packaging", specifier = ">=23" },
-    { name = "pydantic", specifier = ">=2.14,<3" },
-    { name = "pyyaml", specifier = ">=6,<7" },
-]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "jinja2", specifier = ">=3,<4" },
+    { name = "copier", specifier = ">=9.19,<9.20" },
     { name = "mypy", specifier = ">=2.4,<3" },
     { name = "pytest", specifier = ">=9.2,<10" },
+    { name = "pyyaml", specifier = ">=6,<7" },
     { name = "ruff", specifier = ">=0.17,<0.18" },
     { name = "types-pyyaml", specifier = ">=6,<7" },
 ]

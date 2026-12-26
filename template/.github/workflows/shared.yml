@@ -22,5 +22,3 @@ jobs:
           version: "0.9.30"
           enable-cache: false
       - run: make length
-  # docs (#14): add your jobs below this line
-  # pull request checks (#13): add zizmor and gitleaks below this line
