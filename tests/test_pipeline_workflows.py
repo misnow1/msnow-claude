@@ -1,5 +1,6 @@
-"""The shared CI workflow and the rules for the required checks."""
+"""The shared CI workflow, the rules for the required checks, and the uv pins."""
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -274,5 +275,38 @@ def test_the_python_jobs_that_use_uv_pin_it_and_leave_its_cache_off(
 
     for job_id in ("python-lint", "python-typecheck", "python-audit"):
         (setup,) = [s for s in jobs[job_id]["steps"] if "setup-uv" in s.get("uses", "")]
-        assert setup["with"] == {"version": "0.9.30", "enable-cache": False}, job_id
+        assert set(setup["with"]) == {"version", "enable-cache"}, job_id
+        assert setup["with"]["enable-cache"] is False, job_id
     assert not [s for s in jobs["python-test"]["steps"] if "setup-uv" in s.get("uses", "")]
+
+
+def setup_uv_versions(workflows: Path) -> dict[str, str | None]:
+    """The `version` input of each setup-uv step, by file and job. A step with none gives None."""
+    versions: dict[str, str | None] = {}
+    for path in sorted(workflows.glob("*.y*ml")):
+        for job_id, job in yaml.safe_load(path.read_text())["jobs"].items():
+            for index, step in enumerate(job.get("steps", [])):
+                if "setup-uv" in step.get("uses", ""):
+                    versions[f"{path.name}:{job_id}:{index}"] = step.get("with", {}).get("version")
+    return versions
+
+
+def test_the_image_and_each_workflow_use_the_same_uv_version(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    target = rendered_repo(tmp_path, released, ["python"])
+    dockerfile = (target / "Dockerfile.test").read_text()
+    image = re.search(r"^FROM ghcr\.io/astral-sh/uv:(\d+\.\d+\.\d+)-", dockerfile, re.MULTILINE)
+    assert image, "Dockerfile.test has no uv image with a version in its tag"
+
+    versions = {
+        f"template/{key}": version
+        for key, version in setup_uv_versions(target / ".github" / "workflows").items()
+    } | {
+        f"ci/{key}": version
+        for key, version in setup_uv_versions(REPO_ROOT / ".github" / "workflows").items()
+    }
+
+    assert any(key.startswith("template/") for key in versions)
+    assert any(key.startswith("ci/") for key in versions)
+    assert versions == dict.fromkeys(versions, image.group(1))
