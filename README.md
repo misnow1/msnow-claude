@@ -22,6 +22,8 @@ With the language `python`, the template also writes these files:
 
 The Python tools come from the dev group of the project: `ruff`, `mypy`, `pytest` and `pytest-cov`. The project needs a `uv.lock`. The template never changes `pyproject.toml`. `docs/adr/0007-python-tools-in-the-template.md` explains these choices.
 
+Old files that are above the limit go in `.file-length-exempt`. The list can only shrink. The check fails for a listed file that now passes or is gone. CI fails a pull request that adds a line. `make exempt-shrinks BASE=<commit>` runs that comparison. The same script, `scripts/check-exempt-shrinks`, can serve other exempt lists.
+
 The template also writes these files for each repo:
 
 - `CONTRIBUTING.md`, with the rules for people and agents. It has the sections Workflow, Agent limits, Definition of done, Review, Writing, Tests, Repeatable changes, and Modules and limits.
@@ -29,7 +31,7 @@ The template also writes these files for each repo:
 - `docs/agents/issue-tracker.md`, `triage-labels.md` and `domain.md`.
 - `.claude/settings.json`. It sets the model to `opusplan` and turns auto memory off. It also enables the plugins `msnow@msnow-claude` and `mattpocock-skills@mattpocock`. The `mattpocock` marketplace is pinned to a commit.
 
-A plugin that project settings enable does not load until you install it on your machine. First start Claude Code in the repo and accept the folder trust dialog, so that Claude Code adds the two marketplaces. Then run these commands once for each clone:
+A plugin that project settings enable does not load until you install it on your machine. First start Claude Code in the repo, accept the folder trust dialog and wait until the session finishes loading. Claude Code then adds the two marketplaces in the background. Then run these commands once for each clone:
 
 ```text
 claude plugin install msnow@msnow-claude --scope project
@@ -37,8 +39,6 @@ claude plugin install mattpocock-skills@mattpocock --scope project
 ```
 
 `docs/adr/0008-agent-limits-and-plugin-pins.md` explains why the agent limits are prose and why the pin exists.
-
-Old files that are above the limit go in `.file-length-exempt`. The list can only shrink. The check fails for a listed file that now passes or is gone. CI fails a pull request that adds a line. `make exempt-shrinks BASE=<commit>` runs that comparison. The same script, `scripts/check-exempt-shrinks`, can serve other exempt lists.
 
 ## Plugin
 

@@ -4,7 +4,7 @@ These rules apply to people and agents. CI fails a pull request that breaks a ru
 
 The settings in `.claude/settings.json` enable two Claude Code plugins. A plugin does not load until you install it on your machine. Install both once for each clone:
 
-1. Start Claude Code in the repo, and accept the folder trust dialog. Claude Code then adds the two marketplaces.
+1. Start Claude Code in the repo, and accept the folder trust dialog. Wait until the session finishes loading. Claude Code then adds the two marketplaces in the background.
 2. Run these commands:
 
 ```text
@@ -12,7 +12,7 @@ claude plugin install msnow@msnow-claude --scope project
 claude plugin install mattpocock-skills@mattpocock --scope project
 ```
 
-Before step 1, the commands fail because the marketplaces are not known yet.
+Before step 1, the commands fail because the marketplaces are not known yet. If they still fail after step 1, run `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude -p /usage` once, and run the commands again.
 
 ## Workflow
 

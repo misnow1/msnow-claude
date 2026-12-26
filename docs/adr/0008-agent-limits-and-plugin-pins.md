@@ -2,6 +2,8 @@
 
 The template writes `CONTRIBUTING.md`, which lists what an agent does without asking and what needs the user. Its settings also enable two plugins. This note records two choices that are hard to see from the files.
 
+It amends ADR 0006. That ADR says that the project settings declare the plugin, so a new machine gets it. The settings enable the plugin, but each user must still install it.
+
 ## The agent limits are prose
 
 `CLAUDE.md` of this repo prefers a tool to a written rule. The agent limits break that preference on purpose. A permission rule for a Bash command is easy to go around. An agent can run the same action through a script, a wrapper or another tool. A rule for each path also makes the settings long and hard to review. So the template writes no `permissions` rule for the limits.
@@ -22,5 +24,5 @@ A bump of the pin is a change to the template. Dependabot cannot update it, and 
 - A repo whose GitHub plan allows no rulesets never gets one. The agent limits are then the only rule against a push to the default branch.
 - The ruleset blocks only a push, a force push and a deletion of the default branch. It does not block a merge, auto-merge, a tag, a release, a deletion outside git or a change to the settings.
 - The pin needs a manual bump. A Claude Code older than 2.1.324 cannot load a marketplace that a commit pins.
-- The docs do not say whether the pin wins on a machine where the user already registered a marketplace named `mattpocock` with no pin. `claude plugin marketplace list --json` shows the `ref` of each marketplace.
-- A plugin that project settings enable does not load until someone installs it on the machine. The install commands fail until the user accepts the folder trust dialog, because only then does Claude Code add the marketplaces. `CONTRIBUTING.md` gives the order.
+- The pin does not hold on a machine where a marketplace named `mattpocock` is already registered with no pin. In a test, the install kept the head of the default branch, and a marketplace update did not change it. The machine of the repo owner is in this state. `claude plugin marketplace list --json` shows the `ref` of each marketplace. The docs do not say whether an interactive session replaces the unpinned source with the pinned one.
+- A plugin that project settings enable does not load until someone installs it on the machine. The install commands fail at first. Claude Code adds the marketplaces in the background, and only after the user accepts the folder trust dialog in an interactive session. `CONTRIBUTING.md` gives the order.
