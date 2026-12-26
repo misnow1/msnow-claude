@@ -7,7 +7,13 @@ from typing import Any
 import pytest
 import yaml
 from conftest import REPO_ROOT, FixtureTemplate
-from pipeline_support import LANGUAGE_SETS, rendered_repo, workflow_problems
+from pipeline_support import (
+    LANGUAGE_SETS,
+    REQUIRED_CHECKS,
+    rendered_repo,
+    required_checks,
+    workflow_problems,
+)
 
 PIN = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 ONLY_PR = "on:\n  pull_request:\n"
@@ -185,14 +191,11 @@ def test_the_generated_workflows_follow_the_rules_for_the_required_checks(
         path.name: path.read_text()
         for path in sorted((target / ".github" / "workflows").glob("*.y*ml"))
     }
-    jobs = [
-        job.get("name", job_id)
-        for text in files.values()
-        for job_id, job in yaml.safe_load(text)["jobs"].items()
-    ]
+    # The ruleset of the settings script names the required checks. Each one must be a job.
+    required = required_checks(target)
 
-    assert "file-length" in jobs
-    assert workflow_problems(files, jobs) == []
+    assert required == REQUIRED_CHECKS[name]
+    assert workflow_problems(files, required) == []
 
 
 def test_the_file_length_job_calls_the_shared_make_target() -> None:

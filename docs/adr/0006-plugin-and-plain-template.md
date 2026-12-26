@@ -40,3 +40,5 @@ ADR 0001 asked each target repo to hold its own copy of the skills. That rule ca
 - The tag `v0.1.0` points to the CLI. Copier picks the newest version tag, so the first tag of the new layout is `v0.2.0`.
 
 Changed by ADR 0008 on 2026-12-26: the project settings enable the plugin, but they do not install it. Each user installs it once for each clone, after they accept the folder trust dialog.
+
+Changed by ADR 0009 on 2026-12-26: the ruleset requires the checks of the shared workflow and of each language workflow, except `python-audit`. The script needs `--repo` or `GH_REPO`.

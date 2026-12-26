@@ -1,5 +1,6 @@
 """Helpers for the pipeline tests: repos with the template rendered, make, and the real tools."""
 
+import json
 import os
 import re
 import subprocess
@@ -32,11 +33,38 @@ PYTHON_FILES = {
 LANGUAGE_SETS = {"none": [], "python": ["python"]}
 
 
-def rendered_repo(tmp_path: Path, released: FixtureTemplate, languages: list[str]) -> Path:
+def rendered_repo(
+    tmp_path: Path, released: FixtureTemplate, languages: list[str], automerge: str = "native"
+) -> Path:
     """A new repo with the template rendered for the languages."""
     target = make_repo(tmp_path / "repo")
-    render(released.path, target, languages)
+    render(released.path, target, languages, automerge)
     return target
+
+
+# The checks that the ruleset requires, for each set of languages.
+REQUIRED_CHECKS = {
+    "none": ["file-length"],
+    "python": ["file-length", "python-lint", "python-typecheck", "python-test"],
+}
+
+
+def required_checks(target: Path) -> list[str]:
+    """The check names in the ruleset body of the settings script, read from its dry run."""
+    result = subprocess.run(
+        ["sh", "scripts/github-settings", "--dry-run", "--repo", "o/r"],
+        cwd=target,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    lines = result.stdout.splitlines()
+    body = next(
+        lines[i + 1] for i, line in enumerate(lines) if "/rulesets" in line and "(read" not in line
+    )
+    (rule,) = [r for r in json.loads(body)["rules"] if r["type"] == "required_status_checks"]
+    return [check["context"] for check in rule["parameters"]["required_status_checks"]]
 
 
 def length_hook(target: Path) -> dict[str, Any]:

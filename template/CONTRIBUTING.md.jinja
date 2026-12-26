@@ -48,6 +48,10 @@ An agent needs the user to approve each of these:
 
 When the user is not there, the agent does not take the action. It says in the pull request what waits.
 
+## GitHub settings
+
+`scripts/github-settings` sets the merge method, the labels, the security settings and the ruleset of the default branch. Run it with `sh scripts/github-settings --dry-run --repo OWNER/NAME` first, and then without `--dry-run`. Run it after the first pull request merges. Run it again after a change to the languages, because the ruleset names the required checks. A change to GitHub settings needs the user.
+
 ## Definition of done
 
 - The change meets the acceptance criteria, or the part of the ticket that the pull request names.

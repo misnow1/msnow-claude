@@ -16,3 +16,17 @@ languages:
     - python
   default: []
   help: Languages of the target repo.
+
+automerge:
+  type: str
+  choices:
+    - native
+    - sweep
+  default: native
+  help: >-
+    How Dependabot patch updates merge. native uses GitHub auto-merge, which needs a ruleset.
+    sweep uses a polling workflow, for a private repo whose plan has no rulesets.
+
+_message_after_update: |
+  If you changed the languages, run `sh scripts/github-settings --repo OWNER/NAME` again.
+  The ruleset then requires the right checks.

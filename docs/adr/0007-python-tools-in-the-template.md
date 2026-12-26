@@ -27,7 +27,7 @@ Ruff reads `ruff.toml` before `[tool.ruff]` in `pyproject.toml`. mypy reads `myp
 ## Limits we accept
 
 - `python-audit` audits the whole lockfile, with every extra and every dependency group. It leaves out the project, workspace members and path dependencies, because pip-audit cannot audit them. It skips the hashes of git dependencies, and it skips a requirement whose marker is false on the machine that runs it. So a package that only a Windows install or an older Python needs is not audited.
-- `python-audit` can fail with no change in the pull request. A new advisory for a locked package, or an outage of PyPI or OSV, fails it. It is a separate job, so the settings ticket (#37) can choose whether to require it.
+- `python-audit` can fail with no change in the pull request. A new advisory for a locked package, or an outage of PyPI or OSV, fails it. It is a separate job, so the settings ticket (#37) can choose whether to require it. Changed by ADR 0009 on 2026-12-26: the ruleset does not require `python-audit`.
 - The test image has no git, and `.dockerignore` leaves out `.git`. A project with a git dependency, or a version from git (hatch-vcs or setuptools-scm), cannot build in the image. Such a project changes its own `Dockerfile.test`.
 - The pre-commit hooks run the Make targets on the whole working tree. A new file that git does not track and does not ignore can fail a commit that does not include it. `make length` does the same, as ADR 0005 says.
 - Copier makes an empty `make/` folder in a repo with no language, because the file name inside it renders to nothing. git does not track an empty folder.

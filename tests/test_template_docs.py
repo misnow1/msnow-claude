@@ -13,6 +13,7 @@ from pipeline_support import LANGUAGE_SETS, length_hook, rendered_repo
 SECTIONS = [
     "Workflow",
     "Agent limits",
+    "GitHub settings",
     "Definition of done",
     "Review",
     "Writing",
@@ -64,6 +65,13 @@ def test_workflow_and_agent_limits_hold_the_rules_of_the_ticket(rendered: Render
     limits = section(text, "Agent limits").lower()
     for phrase in ["merge", "default branch", "force push", "publish", "delete", "github settings"]:
         assert phrase in limits
+
+
+def test_contributing_tells_how_to_run_the_settings_script(rendered: Rendered) -> None:
+    text = section(rendered.text("CONTRIBUTING.md"), "GitHub settings")
+
+    for phrase in ["sh scripts/github-settings", "--dry-run", "--repo", "languages", "the user"]:
+        assert phrase in text
 
 
 def test_contributing_states_the_limits_of_the_checks(rendered: Rendered) -> None:

@@ -26,9 +26,10 @@ Old files that are above the limit go in `.file-length-exempt`. The list can onl
 
 The template also writes these files for each repo:
 
-- `CONTRIBUTING.md`, with the rules for people and agents. It has the sections Workflow, Agent limits, Definition of done, Review, Writing, Tests, Repeatable changes, and Modules and limits.
+- `CONTRIBUTING.md`, with the rules for people and agents. It has the sections Workflow, Agent limits, GitHub settings, Definition of done, Review, Writing, Tests, Repeatable changes, and Modules and limits.
 - A short `AGENTS.md`, and a `CLAUDE.md` that imports it with `@AGENTS.md`.
 - `docs/agents/issue-tracker.md`, `triage-labels.md` and `domain.md`.
+- `scripts/github-settings`. It sets the merge method, the labels, the security settings and a ruleset for the default branch through `gh api`. Run it with `sh scripts/github-settings --dry-run --repo OWNER/NAME`, and then without `--dry-run`. A second run changes nothing. A feature that the GitHub plan does not allow is reported and skipped. The Copier question `automerge` takes `native` or `sweep`. With `native`, a plan with no rulesets makes the script exit. `docs/adr/0009-github-settings-script.md` explains the script.
 - `.claude/settings.json`. It sets the model to `opusplan` and turns auto memory off. It also enables the plugins `msnow@msnow-claude` and `mattpocock-skills@mattpocock`. The `mattpocock` marketplace is pinned to a commit.
 
 A plugin that project settings enable does not load until you install it on your machine. First start Claude Code in the repo, accept the folder trust dialog and wait until the session finishes loading. Claude Code then adds the two marketplaces in the background. Then run these commands once for each clone:
