@@ -6,6 +6,7 @@ import copier
 import pytest
 import yaml
 from conftest import FixtureTemplate, commit_all, git, make_repo, render
+from pipeline_support import PYTHON_FILES
 
 COMMON_FILES = {
     ".copier-answers.yml",
@@ -15,14 +16,6 @@ COMMON_FILES = {
     "Makefile",
     "scripts/check-exempt-shrinks",
     "scripts/check-file-length",
-}
-PYTHON_FILES = {
-    ".dockerignore",
-    ".github/workflows/python.yml",
-    "Dockerfile.test",
-    "make/python.mk",
-    "mypy.ini",
-    "ruff.toml",
 }
 
 

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from conftest import GIT_ENV, FixtureTemplate, git
-from pipeline_support import BIG, Project, Projects, code
+from pipeline_support import BIG, Project, Projects, code, lock
 
 
 @pytest.fixture(scope="module")
@@ -304,7 +304,7 @@ def test_check_does_not_use_a_ruff_on_path_when_the_project_has_none(
     fake.chmod(0o755)
     pyproject = repo.root / "pyproject.toml"
     pyproject.write_text(pyproject.read_text().replace('"ruff>=0.17,<0.18"', ""))
-    subprocess.run(["uv", "lock"], cwd=repo.root, check=True, capture_output=True, timeout=300)
+    lock(repo.root)
 
     result = repo.make("check", env={"PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}"})
 

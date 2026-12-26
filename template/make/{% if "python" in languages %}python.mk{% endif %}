@@ -19,12 +19,21 @@ python-typecheck:
 
 # `python-test` and `python-audit` are not part of `check`. The test needs Docker, and the audit
 # needs the network and can fail when a new advisory comes out. CI runs both.
+#
+# `python-test` shows the build output, so a failed build says why. It removes the image that it
+# built, so each run leaves no untagged image behind. The exit status is the one of `docker run`.
 python-test:
-	@iid=$$(mktemp) || exit 1; trap 'rm -f "$$iid"' EXIT; \
-	docker build -q --iidfile "$$iid" -f Dockerfile.test . >/dev/null || exit 1; \
+	@iid=$$(mktemp) || exit 1; \
+	trap 'if [ -s "$$iid" ]; then docker rmi "$$(cat "$$iid")" >/dev/null 2>&1; fi; rm -f "$$iid"' EXIT; \
+	docker build --iidfile "$$iid" -f Dockerfile.test . || exit 1; \
 	docker run --rm "$$(cat "$$iid")"
 
+# `python-audit` audits the whole lockfile, with every extra and every dependency group. The flags
+# keep out what pip-audit cannot audit: the project, workspace members, path dependencies and the
+# hashes of git dependencies. `--no-deps` is right, because the lockfile lists each dependency.
+# pip-audit skips a requirement whose marker is false on the machine that runs it.
 python-audit:
 	@req=$$(mktemp) || exit 1; trap 'rm -f "$$req"' EXIT; \
-	uv export --locked --no-emit-project --quiet -o "$$req" || exit 1; \
-	$(PIP_AUDIT) --disable-pip -r "$$req"
+	uv export --locked --no-emit-project --no-emit-workspace --no-emit-local --no-hashes \
+		--all-extras --all-groups --quiet -o "$$req" || exit 1; \
+	$(PIP_AUDIT) --disable-pip --no-deps -r "$$req"

@@ -210,9 +210,21 @@ def test_python_test_builds_the_image_and_runs_it_by_its_id(
     result = run_make_with_stubs(repo, bin_dir, "python-test")
 
     assert result.returncode == 0, result.stdout + result.stderr
-    build, run = tool_calls(bin_dir, "docker")
-    assert re.fullmatch(r"build -q --iidfile \S+ -f Dockerfile\.test \.", build)
+    build, run, remove = tool_calls(bin_dir, "docker")
+    assert re.fullmatch(r"build --iidfile \S+ -f Dockerfile\.test \.", build)
     assert run == "run --rm sha256:fake"
+    assert remove == "rmi sha256:fake"  # no untagged image stays behind
+
+
+def test_python_test_fails_when_the_tests_fail_and_still_removes_the_image(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(repo, bin_dir, "python-test", fail="docker run")
+
+    assert result.returncode != 0
+    assert tool_calls(bin_dir, "docker")[1:] == ["run --rm sha256:fake", "rmi sha256:fake"]
 
 
 def test_python_test_does_not_run_an_image_when_the_build_fails(
@@ -223,6 +235,7 @@ def test_python_test_does_not_run_an_image_when_the_build_fails(
     result = run_make_with_stubs(repo, bin_dir, "python-test", fail="docker build")
 
     assert result.returncode != 0
+    # A failed build writes no image ID, so nothing runs and nothing is removed.
     assert [call.split()[0] for call in tool_calls(bin_dir, "docker")] == ["build"]
 
 
@@ -235,14 +248,29 @@ def test_python_audit_exports_the_lock_and_audits_that_file(
 
     assert result.returncode == 0, result.stdout + result.stderr
     (export,) = tool_calls(bin_dir, "uv")
-    exported = re.fullmatch(r"export --locked --no-emit-project --quiet -o (\S+)", export)
+    flags = (
+        "--locked --no-emit-project --no-emit-workspace --no-emit-local --no-hashes "
+        "--all-extras --all-groups --quiet"
+    )
+    exported = re.fullmatch(rf"export {flags} -o (\S+)", export)
     assert exported, export
     (audit,) = tool_calls(bin_dir, "uvx")
     assert re.fullmatch(
-        r"--python 3\.\d+ --exclude-newer \S+ pip-audit@\d+\.\d+\.\d+ --disable-pip -r "
+        r"--python 3\.\d+ --exclude-newer \S+ pip-audit@\d+\.\d+\.\d+ --disable-pip --no-deps -r "
         + re.escape(exported[1]),
         audit,
     ), audit
+
+
+def test_python_audit_fails_when_the_audit_finds_something(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    repo, bin_dir = python_repo(tmp_path, released)
+
+    result = run_make_with_stubs(repo, bin_dir, "python-audit", fail="uvx --python")
+
+    assert result.returncode != 0
+    assert len(tool_calls(bin_dir, "uvx")) == 1
 
 
 def test_python_audit_does_not_audit_when_the_export_fails(

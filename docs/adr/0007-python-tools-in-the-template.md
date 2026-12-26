@@ -14,7 +14,9 @@ Only `pip-audit` is a pinned `uvx` call. It audits the lockfile from outside the
 
 `make check` runs Ruff lint, the Ruff format check, mypy and the file-length check. `make python-test` runs the tests in Docker with a coverage report and no minimum. `make python-audit` runs `pip-audit`. CI runs all of them. This repo has the same split between `make check` and `make test`.
 
-The Docker test needs a Docker daemon. This repo runs its own tests in Docker, so a test of the template cannot run that target. The tests use a stand-in for `docker` instead. A person runs the target by hand for each change.
+The Docker test needs a Docker daemon. This repo runs its own tests in Docker, so a test of the template cannot run that target. The tests use a stand-in for `docker` instead. A person runs `make python-test` and `make python-audit` by hand for each change to the template. Ticket #39 applies the template to this repo, and its CI then runs both targets for real.
+
+`make python-test` shows the build output, so a failed build says why. It removes the image that it built. The Dockerfile uses a uv cache mount, so a change to the source installs the dependencies from the cache.
 
 ## The template config takes precedence
 
@@ -24,7 +26,9 @@ Ruff reads `ruff.toml` before `[tool.ruff]` in `pyproject.toml`. mypy reads `myp
 
 ## Limits we accept
 
+- `python-audit` audits the whole lockfile, with every extra and every dependency group. It leaves out the project, workspace members and path dependencies, because pip-audit cannot audit them. It skips the hashes of git dependencies, and it skips a requirement whose marker is false on the machine that runs it. So a package that only a Windows install or an older Python needs is not audited.
 - `python-audit` can fail with no change in the pull request. A new advisory for a locked package, or an outage of PyPI or OSV, fails it. It is a separate job, so the settings ticket (#37) can choose whether to require it.
-- `.dockerignore` leaves out `.git`. A project that takes its version from git (hatch-vcs or setuptools-scm) cannot build in the image. Such a project changes its own `Dockerfile.test`.
+- The test image has no git, and `.dockerignore` leaves out `.git`. A project with a git dependency, or a version from git (hatch-vcs or setuptools-scm), cannot build in the image. Such a project changes its own `Dockerfile.test`.
+- The pre-commit hooks run the Make targets on the whole working tree. A new file that git does not track and does not ignore can fail a commit that does not include it. `make length` does the same, as ADR 0005 says.
 - Copier makes an empty `make/` folder in a repo with no language, because the file name inside it renders to nothing. git does not track an empty folder.
 - The image `ghcr.io/astral-sh/uv` has a tag and a digest. The tag lets Dependabot follow the image. The digest pins it.

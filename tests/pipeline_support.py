@@ -20,6 +20,15 @@ from conftest import (
 )
 
 TYPES = {"python": ["python", "pyi"]}
+# The files that the template writes only for the language python.
+PYTHON_FILES = {
+    ".dockerignore",
+    ".github/workflows/python.yml",
+    "Dockerfile.test",
+    "make/python.mk",
+    "mypy.ini",
+    "ruff.toml",
+}
 LANGUAGE_SETS = {"none": [], "python": ["python"]}
 
 
@@ -79,14 +88,15 @@ def make_project(tmp_path: Path) -> Path:
 
 TOOL_STUB = """#!/bin/sh
 # A stand-in for a tool. It logs its arguments, one call on each line. It writes an image ID to the
-# file after --iidfile, like `docker build`. It fails when STUB_FAIL holds "<tool> <first word>".
+# file after --iidfile, like `docker build`, but not when it fails. It fails when STUB_FAIL holds
+# "<tool> <first word>".
 echo "$*" >> "$0.log"
+case " $STUB_FAIL " in *" $(basename "$0") $1 "*) exit 1 ;; esac
 prev=
 for arg; do
     [ "$prev" = --iidfile ] && echo sha256:fake > "$arg"
     prev=$arg
 done
-case " $STUB_FAIL " in *" $(basename "$0") $1 "*) exit 1 ;; esac
 exit 0
 """
 
@@ -129,6 +139,8 @@ dev = ["mypy>=2.4,<3", "pytest>=9.2,<10", "pytest-cov>=7,<8", "ruff>=0.17,<0.18"
 
 [tool.uv]
 package = false
+# Releases after this date do not exist for uv, so the same tests get the same tool versions later.
+exclude-newer = "2026-11-21T00:00:00Z"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -144,10 +156,15 @@ PYTHON_PROJECT = {
 }
 
 
-def write_python_project(repo: Path) -> None:
-    """Write the small uv project into a repo and lock it. The lock needs the network."""
-    write_files(repo, PYTHON_PROJECT)
+def lock(repo: Path) -> None:
+    """Lock the uv project of a repo. This needs the network."""
     subprocess.run(["uv", "lock"], cwd=repo, check=True, capture_output=True, timeout=300)
+
+
+def write_python_project(repo: Path) -> None:
+    """Write the small uv project into a repo and lock it."""
+    write_files(repo, PYTHON_PROJECT)
+    lock(repo)
 
 
 # --- The real tools: make, uvx pre-commit, Go and scc ---------------------------------------

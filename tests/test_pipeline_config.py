@@ -10,16 +10,14 @@ from typing import Any
 import pytest
 import yaml
 from conftest import FixtureTemplate
-from pipeline_support import LANGUAGE_SETS, MAKEFILE, TYPES, length_hook, rendered_repo
-
-PYTHON_FILES = {
-    ".dockerignore",
-    ".github/workflows/python.yml",
-    "Dockerfile.test",
-    "make/python.mk",
-    "mypy.ini",
-    "ruff.toml",
-}
+from pipeline_support import (
+    LANGUAGE_SETS,
+    MAKEFILE,
+    PYTHON_FILES,
+    TYPES,
+    length_hook,
+    rendered_repo,
+)
 
 
 @pytest.mark.parametrize("name", LANGUAGE_SETS)
@@ -159,7 +157,7 @@ def test_the_docker_test_reports_coverage_and_sets_no_minimum(
     assert command[:4] == ["uv", "run", "--locked", "pytest"]
     assert "--cov" in command
     assert not [arg for arg in command if "fail-under" in arg or "fail_under" in arg]
-    assert "RUN uv sync --locked" in dockerfile
+    assert re.search(r"^RUN (--mount=\S+ )?uv sync --locked$", dockerfile, re.MULTILINE)
 
 
 def test_the_docker_context_leaves_out_the_environment_and_caches(

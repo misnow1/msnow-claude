@@ -3,6 +3,8 @@ FROM ghcr.io/astral-sh/uv:0.9.30-python3.13-bookworm-slim@sha256:531f855bda2c73c
 ENV UV_LINK_MODE=copy
 WORKDIR /app
 COPY . .
-RUN uv sync --locked
+# The cache mount keeps the uv cache between builds. A change to the source then installs the
+# dependencies from the cache, and it needs no assumption about the layout of the project.
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked
 # Coverage has no minimum.
 CMD ["uv", "run", "--locked", "pytest", "--cov", "--cov-report=term-missing"]
