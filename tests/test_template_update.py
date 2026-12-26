@@ -23,6 +23,7 @@ COMMON_FILES = {
     "docs/agents/triage-labels.md",
     "scripts/check-exempt-shrinks",
     "scripts/check-file-length",
+    "scripts/github-settings",
 }
 
 

@@ -80,12 +80,14 @@ class FixtureTemplate:
         git(self.path, "tag", tag)
 
 
-def render(template: Path, target: Path, languages: Sequence[str]) -> None:
+def render(
+    template: Path, target: Path, languages: Sequence[str], automerge: str = "native"
+) -> None:
     """Render a template into a folder with Copier, at the HEAD of the template repo."""
     copier.run_copy(
         str(template),
         target,
-        data={"languages": list(languages)},
+        data={"languages": list(languages), "automerge": automerge},
         vcs_ref="HEAD",
         defaults=True,
         quiet=True,
