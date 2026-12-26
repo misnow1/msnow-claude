@@ -8,7 +8,16 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from conftest import GIT_ENV, REPO_ROOT, FixtureTemplate, commit_all, git, make_repo, render
+from conftest import (
+    GIT_ENV,
+    REPO_ROOT,
+    FixtureTemplate,
+    commit_all,
+    git,
+    make_repo,
+    render,
+    write_files,
+)
 
 TYPES = {"python": ["python", "pyi"]}
 LANGUAGE_SETS = {"none": [], "python": ["python"]}
@@ -66,6 +75,79 @@ def make_project(tmp_path: Path) -> Path:
     (repo / "a.py").write_text("x = 1\n")
     commit_all(repo)
     return repo
+
+
+TOOL_STUB = """#!/bin/sh
+# A stand-in for a tool. It logs its arguments, one call on each line. It writes an image ID to the
+# file after --iidfile, like `docker build`. It fails when STUB_FAIL holds "<tool> <first word>".
+echo "$*" >> "$0.log"
+prev=
+for arg; do
+    [ "$prev" = --iidfile ] && echo sha256:fake > "$arg"
+    prev=$arg
+done
+case " $STUB_FAIL " in *" $(basename "$0") $1 "*) exit 1 ;; esac
+exit 0
+"""
+
+
+def stub_tools(root: Path, *names: str) -> Path:
+    """Put a logging stand-in for each tool in a folder. Return the folder."""
+    bin_dir = root / "stub-bin"
+    bin_dir.mkdir(exist_ok=True)
+    for name in names:
+        tool = bin_dir / name
+        tool.write_text(TOOL_STUB)
+        tool.chmod(0o755)
+    return bin_dir
+
+
+def tool_calls(bin_dir: Path, name: str) -> list[str]:
+    """The arguments of each call of a stand-in, one string for each call."""
+    log = bin_dir / f"{name}.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+def run_make_with_stubs(
+    repo: Path, bin_dir: Path, *args: str, fail: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """Run make with the stand-ins first on PATH. `fail` is a value for STUB_FAIL."""
+    path = f"{bin_dir}{os.pathsep}{os.environ['PATH']}"
+    return run_make(repo, *args, env={"PATH": path, "STUB_FAIL": fail})
+
+
+# A small uv project for the python language set. It has a flat module, a test folder and a
+# second `conftest.py` in a sub folder, which mypy reads as a duplicate module by default.
+PYPROJECT = """[project]
+name = "scratch"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["mypy>=2.4,<3", "pytest>=9.2,<10", "pytest-cov>=7,<8", "ruff>=0.17,<0.18"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+"""
+PYTHON_PROJECT = {
+    "pyproject.toml": PYPROJECT,
+    "app.py": "def add(a: int, b: int) -> int:\n    return a + b\n",
+    "tests/conftest.py": "",
+    "tests/unit/conftest.py": "",
+    "tests/unit/test_app.py": (
+        "from app import add\n\n\ndef test_add() -> None:\n    assert add(1, 2) == 3\n"
+    ),
+}
+
+
+def write_python_project(repo: Path) -> None:
+    """Write the small uv project into a repo and lock it. The lock needs the network."""
+    write_files(repo, PYTHON_PROJECT)
+    subprocess.run(["uv", "lock"], cwd=repo, check=True, capture_output=True, timeout=300)
 
 
 # --- The real tools: make, uvx pre-commit, Go and scc ---------------------------------------
@@ -141,6 +223,8 @@ class Projects:
         if name not in self.made:
             repo = make_repo(self.root / name)
             render(self.template.path, repo, LANGUAGE_SETS[name])
+            if "python" in LANGUAGE_SETS[name]:
+                write_python_project(repo)
             commit_all(repo)
             self.made[name] = Project(repo, git(repo, "rev-parse", "HEAD").strip())
         return self.made[name]

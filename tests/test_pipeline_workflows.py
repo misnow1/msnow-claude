@@ -1,6 +1,7 @@
 """The shared CI workflow and the rules for the required checks."""
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -215,3 +216,63 @@ def test_the_file_length_job_fetches_the_history_and_checks_that_the_exempt_list
     assert shrink["env"] == {
         "BASE": "${{ github.event.pull_request.base.sha || github.event.before }}"
     }
+
+
+PYTHON_JOBS = ["python-audit", "python-lint", "python-test", "python-typecheck"]
+
+
+def python_workflow(tmp_path: Path, released: FixtureTemplate) -> dict[str, Any]:
+    target = rendered_repo(tmp_path, released, ["python"])
+    loaded: dict[str, Any] = yaml.safe_load(
+        (target / ".github" / "workflows" / "python.yml").read_text()
+    )
+    return loaded
+
+
+def test_the_python_workflow_has_exactly_the_four_python_jobs(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    jobs = python_workflow(tmp_path, released)["jobs"]
+
+    assert sorted(job.get("name", job_id) for job_id, job in jobs.items()) == PYTHON_JOBS
+    assert all(job_id.startswith("python-") for job_id in jobs)
+
+
+def test_each_python_job_runs_its_make_target(tmp_path: Path, released: FixtureTemplate) -> None:
+    jobs = python_workflow(tmp_path, released)["jobs"]
+
+    runs = {
+        job_id: [step["run"] for step in job["steps"] if "run" in step]
+        for job_id, job in jobs.items()
+    }
+
+    assert runs == {
+        "python-lint": ["make python-lint python-format"],
+        "python-typecheck": ["make python-typecheck"],
+        "python-audit": ["make python-audit"],
+        "python-test": ["make python-test"],
+    }
+
+
+def test_the_python_workflow_has_the_least_permission_and_no_stored_credentials(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    workflow = python_workflow(tmp_path, released)
+
+    assert workflow["permissions"] == {"contents": "read"}
+    for job_id, job in workflow["jobs"].items():
+        checkouts = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        assert len(checkouts) == 1, job_id
+        assert checkouts[0]["with"]["persist-credentials"] is False, job_id
+        assert isinstance(job["timeout-minutes"], int), job_id
+
+
+def test_the_python_jobs_that_use_uv_pin_it_and_leave_its_cache_off(
+    tmp_path: Path, released: FixtureTemplate
+) -> None:
+    jobs = python_workflow(tmp_path, released)["jobs"]
+
+    for job_id in ("python-lint", "python-typecheck", "python-audit"):
+        (setup,) = [s for s in jobs[job_id]["steps"] if "setup-uv" in s.get("uses", "")]
+        assert setup["with"] == {"version": "0.9.30", "enable-cache": False}, job_id
+    assert not [s for s in jobs["python-test"]["steps"] if "setup-uv" in s.get("uses", "")]

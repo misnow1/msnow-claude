@@ -14,4 +14,4 @@ required-version = ">=0.9.30"
 package = false
 
 [tool.pytest.ini_options]
-markers = ["network: runs the real pre-commit, Go and scc, so it needs network on its first run"]
+markers = ["network: runs the real pre-commit, Go, scc, uv and the tools of a Python project, so it needs network on its first run"]

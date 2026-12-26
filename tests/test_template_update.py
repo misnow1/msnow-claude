@@ -3,31 +3,52 @@
 from pathlib import Path
 
 import copier
+import pytest
 import yaml
 from conftest import FixtureTemplate, commit_all, git, make_repo, render
 
+COMMON_FILES = {
+    ".copier-answers.yml",
+    ".file-length-exempt",
+    ".github/workflows/shared.yml",
+    ".pre-commit-config.yaml",
+    "Makefile",
+    "scripts/check-exempt-shrinks",
+    "scripts/check-file-length",
+}
+PYTHON_FILES = {
+    ".dockerignore",
+    ".github/workflows/python.yml",
+    "Dockerfile.test",
+    "make/python.mk",
+    "mypy.ini",
+    "ruff.toml",
+}
 
-def test_copy_writes_exactly_the_template_files(released: FixtureTemplate, tmp_path: Path) -> None:
-    target = make_repo(tmp_path / "repo")
 
-    render(released.path, target, ["python"])
-
-    written = {
+def written_files(target: Path) -> set[str]:
+    return {
         str(path.relative_to(target))
         for path in target.rglob("*")
         if path.is_file() and ".git" not in path.relative_to(target).parts
     }
-    assert written == {
-        ".copier-answers.yml",
-        ".file-length-exempt",
-        ".github/workflows/shared.yml",
-        ".pre-commit-config.yaml",
-        "Makefile",
-        "scripts/check-exempt-shrinks",
-        "scripts/check-file-length",
-    }
+
+
+@pytest.mark.parametrize(
+    ("languages", "expected"),
+    [([], COMMON_FILES), (["python"], COMMON_FILES | PYTHON_FILES)],
+    ids=["no language", "python"],
+)
+def test_copy_writes_exactly_the_template_files(
+    released: FixtureTemplate, tmp_path: Path, languages: list[str], expected: set[str]
+) -> None:
+    target = make_repo(tmp_path / "repo")
+
+    render(released.path, target, languages)
+
+    assert written_files(target) == expected
     answers = yaml.safe_load((target / ".copier-answers.yml").read_text())
-    assert answers["languages"] == ["python"]
+    assert answers["languages"] == languages
     assert answers["_commit"] == "v0.1.0"
 
 

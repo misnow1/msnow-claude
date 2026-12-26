@@ -1,7 +1,8 @@
-"""The real tools: make, uvx pre-commit, Go and scc.
+"""The real tools: make, uvx pre-commit, Go, scc, uv, Ruff and mypy.
 
 These tests carry the `network` marker. The first run downloads pre-commit, Go and scc into the
-default uv and pre-commit caches of the user, and later runs reuse them.
+default uv and pre-commit caches of the user. A Python project also downloads its dev group from
+PyPI. Later runs reuse the caches.
 """
 
 import os
@@ -234,3 +235,79 @@ def test_hook_checks_the_files_it_should_and_leaves_the_others(
 
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
     assert expected in result.stdout
+
+
+# --- The Python checks of a project that Copier wrote ----------------------------------------
+
+
+def complex_function(branches: int) -> str:
+    """A function with a McCabe complexity of branches + 1."""
+    body = "".join(f"    if x == {i}:\n        return {i}\n" for i in range(branches))
+    return f"def f(x: int) -> int:\n{body}    return -1\n"
+
+
+@pytest.mark.network
+def test_check_runs_ruff_and_mypy_and_passes_on_a_clean_python_project(
+    project: Callable[[str], Project],
+) -> None:
+    result = project("python").make("check")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "All checks passed!" in result.stdout  # ruff check
+    assert "files already formatted" in result.stdout  # ruff format --check
+    # mypy, strict. It reads app.py, both conftest.py files and the test, with no duplicate module.
+    assert "Success: no issues found in 4 source files" in result.stdout
+    assert "file length" in result.stdout  # the length hook ran after the Python checks
+
+
+@pytest.mark.network
+@pytest.mark.parametrize(
+    ("name", "text", "message"),
+    [
+        ("lint.py", "import os\n", "F401"),
+        ("untyped.py", "def f(x):\n    return x\n", "no-untyped-def"),
+        ("loose.py", "x = [1,2]\n", "1 file would be reformatted"),
+        ("complex.py", complex_function(10), "C901"),
+    ],
+    ids=["a lint error", "an untyped function", "an unformatted file", "complexity 11"],
+)
+def test_check_fails_for_each_python_rule_and_names_the_rule(
+    project: Callable[[str], Project], name: str, text: str, message: str
+) -> None:
+    repo = project("python")
+    repo.write(name, text)
+
+    result = repo.make("check")
+
+    assert result.returncode != 0
+    assert message in result.stdout + result.stderr
+
+
+@pytest.mark.network
+def test_check_passes_for_a_function_of_complexity_10(project: Callable[[str], Project]) -> None:
+    repo = project("python")
+    repo.write("ok.py", complex_function(9))
+
+    result = repo.make("check")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.network
+def test_check_does_not_use_a_ruff_on_path_when_the_project_has_none(
+    project: Callable[[str], Project], tmp_path: Path
+) -> None:
+    repo = project("python")
+    fake = tmp_path / "bin" / "ruff"
+    fake.parent.mkdir()
+    fake.write_text("#!/bin/sh\necho a global ruff ran\nexit 0\n")
+    fake.chmod(0o755)
+    pyproject = repo.root / "pyproject.toml"
+    pyproject.write_text(pyproject.read_text().replace('"ruff>=0.17,<0.18"', ""))
+    subprocess.run(["uv", "lock"], cwd=repo.root, check=True, capture_output=True, timeout=300)
+
+    result = repo.make("check", env={"PATH": f"{fake.parent}{os.pathsep}{os.environ['PATH']}"})
+
+    assert result.returncode != 0
+    assert "No module named ruff" in result.stdout + result.stderr
+    assert "a global ruff ran" not in result.stdout + result.stderr
