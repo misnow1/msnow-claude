@@ -1,7 +1,7 @@
 [project]
 name = "msnow-claude"
 version = "0.1.0"
-description = "My development standards: a Copier template and a Claude Code plugin."
+description = "My development standards, as a Copier template."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = []

@@ -8,7 +8,7 @@ To render the template into a repo:
 uvx copier copy --vcs-ref HEAD gh:misnow1/msnow-claude TARGET
 ```
 
-Use `--vcs-ref HEAD` for now, because the tag `v0.1.0` is the old CLI layout. The ticket that bootstraps this repo tags `v0.2.0`. After that, Copier picks the newest tag. Run `copier update` in the repo later, and Copier keeps the edits that the repo made.
+Use `--vcs-ref HEAD` for now, because the tag `v0.1.0` is the old layout. Ticket #39 tags `v0.2.0`. Until then, run `copier update --vcs-ref HEAD` in a repo that you rendered this way. After that tag, Copier picks the newest tag. Copier keeps the edits that the repo made.
 
 The template gives each repo a `Makefile` with one `check` entry point, a pre-commit config and a file-length check. A CI workflow runs the check. `docs/adr/0005-file-length-with-scc-in-pre-commit.md` explains the check.
 

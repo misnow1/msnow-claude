@@ -60,6 +60,7 @@ def test_a_second_update_changes_nothing(released: FixtureTemplate, tmp_path: Pa
     commit_all(target, "chore: render the template")
     released.release("v0.2.0", {"template/scripts/new-file": "echo new\n"})
     copier.run_update(target, defaults=True, overwrite=True, quiet=True)
+    assert (target / "scripts" / "new-file").is_file()  # the first update reached v0.2.0
     commit_all(target, "chore: update the template")
 
     copier.run_update(target, defaults=True, overwrite=True, quiet=True)

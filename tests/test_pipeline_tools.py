@@ -209,6 +209,7 @@ FILES = {
         "python", "a_pb2.py", PROTOC + code("python", 600), "a_pb2.py: skipped, generated"
     ),
     "a Python _vendor tree": leave("python", "pkg/_vendor/x.py", code("python", 501)),
+    # Python text in a .go file: the hook filters by file type, and only python is chosen.
     "a language that is not chosen": leave("python", "big.go", code("python", 501)),
     "a test file": refuse("python", "tests/test_big.py", code("python", 501), 501),
     "a stub file": refuse("python", "stub.pyi", code("python", 501), 501),
