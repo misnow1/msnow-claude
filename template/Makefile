@@ -3,7 +3,7 @@ PRE_COMMIT := uvx --python 3.13 --exclude-newer 2026-11-21T00:00:00Z pre-commit@
 CHECK_TARGETS :=
 
 .DEFAULT_GOAL := check
-.PHONY: check hooks length
+.PHONY: check hooks length exempt-shrinks
 
 # Each language adds make/<language>.mk. It appends its targets to CHECK_TARGETS.
 # The includes come before `check:` because make expands prerequisites when it reads the rule.
@@ -26,3 +26,10 @@ length:
 	if [ ! -s "$$tmp" ]; then echo "length: no files"; exit 0; fi; \
 	xargs -0 printf './%s\0' <"$$tmp" >"$$list" || exit 1; \
 	xargs -0 $(PRE_COMMIT) run length --files <"$$list"
+
+# `make exempt-shrinks BASE=<commit>` fails when the change adds a line to .file-length-exempt. CI
+# runs it, and `check` does not, because only CI has a base commit. The recipe reads BASE from the
+# environment of the shell, so a value with quotes is never shell text. Make passes a BASE from its
+# command line to the recipe in the same way.
+exempt-shrinks:
+	@sh scripts/check-exempt-shrinks "$$BASE" .file-length-exempt

@@ -29,3 +29,9 @@ Changed by ADR 0006 on 2026-12-25:
 - The settings file `.github/bootstrap.yml.jinja`, the Go and Rust tickets (#11 and #12) and their slot comments go away. The slot labels in the template name old tickets. Ticket #36 replaces #10, and ticket #38 replaces #13 and #14.
 - The title check of #38 replaces the pull request checks of #13. It still goes in `pull-request.yml` and still needs the `edited` type. The size check is dropped.
 - Ticket #34 deletes the CLI tests. The two test files with more than 500 code lines are among them, so no ticket needs to split them.
+
+Changed by ticket #36 on 2026-12-25:
+
+- The check reads an exempt list, `.file-length-exempt`, from the repo root. A listed file may stay above the limit. The list can only shrink. The check fails for a listed file that now passes, and for a listed file that is gone. A pull request cannot add a line. `make exempt-shrinks` compares the list with the base commit of the pull request, and the `file-length` job runs it. The job checks out the full history for this reason. `check` does not run it, because only CI has a base commit.
+- The list has two limits. A pull request can create the list when the base branch has none. So the first bootstrap of an existing repo can pass its own check. A pull request that deletes the list lets a later pull request create it again. The check cannot see this.
+- The length check sees only the files that the hook passes to it. A listed file that the hook does not cover never fails the "now passes" rule. This includes a file of another type, a file in a vendor folder, and each file of a repo with no language. The list says to list only files that the check covers.

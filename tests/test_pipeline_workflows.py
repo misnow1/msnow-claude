@@ -199,3 +199,19 @@ def test_the_file_length_job_calls_the_shared_make_target() -> None:
     steps = yaml.safe_load(text)["jobs"]["file-length"]["steps"]
 
     assert {"run": "make length"} in steps
+
+
+def test_the_file_length_job_fetches_the_history_and_checks_that_the_exempt_list_shrinks() -> None:
+    text = (REPO_ROOT / "template" / ".github" / "workflows" / "shared.yml").read_text()
+
+    steps = yaml.safe_load(text)["jobs"]["file-length"]["steps"]
+
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0
+    assert checkout["with"]["persist-credentials"] is False
+    shrink = next(step for step in steps if step.get("run") == "make exempt-shrinks")
+    # The base of a pull request, or the commit before a push, comes in through the environment.
+    # It is not text in the shell command, so it cannot run as code.
+    assert shrink["env"] == {
+        "BASE": "${{ github.event.pull_request.base.sha || github.event.before }}"
+    }

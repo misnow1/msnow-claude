@@ -5,6 +5,11 @@
 #
 # scc counts the code lines. Blank lines and comments do not count. scc counts a Python docstring
 # that starts a line as a comment.
+#
+# The file .file-length-exempt in the current directory lists old files that may stay above the
+# limit. One path from the repo root on each line. Blank lines and lines that start with # do not
+# count. The list can only shrink. A listed file that the check would pass, or that is gone,
+# fails the check. check-exempt-shrinks fails a change that adds a line.
 
 usage() {
     echo "usage: check-file-length --limit N FILE..." >&2
@@ -33,7 +38,33 @@ GENERATED='^[[:space:]]*(//|#|/\*|\*)[[:space:]]*(@generated([^[:alnum:]_]|$)|Th
 nl='
 '
 
+EXEMPT_FILE=.file-length-exempt
+REMOVE="Remove its line from $EXEMPT_FILE"
+
+# The entries of the exempt list, one on each line, with no leading ./. Empty with no list.
+exempt=
+if [ -f "$EXEMPT_FILE" ]; then
+    exempt=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^#/d' -e '/^$/d' \
+        -e 's|^\./||' -- "$EXEMPT_FILE")
+fi
+
+# Succeed when the path is on the exempt list. A leading ./ does not matter.
+is_exempt() {
+    [ -n "$exempt" ] && printf '%s\n' "$exempt" | grep -F -x -q -e "${1#./}"
+}
+
 failed=0
+
+# A listed path that is not a file cannot shrink the list by itself, so the check fails.
+missing=$(printf '%s\n' "$exempt" | while IFS= read -r entry; do
+    [ -z "$entry" ] || [ -f "$entry" ] ||
+        printf '%s: listed in %s, but the file does not exist\n' "$entry" "$EXEMPT_FILE"
+done)
+if [ -n "$missing" ]; then
+    printf '%s\n' "$missing"
+    failed=1
+fi
+
 for file in "$@"; do
     case $file in
         *"$nl"*)
@@ -44,9 +75,20 @@ for file in "$@"; do
     esac
     [ -f "$file" ] || continue
     # An empty file or a file of whitespace has 0 code lines. scc may print no row for it.
-    LC_ALL=C grep -q -e '[^[:space:]]' -- "$file" || continue
+    if ! LC_ALL=C grep -q -e '[^[:space:]]' -- "$file"; then
+        if is_exempt "$file"; then
+            printf '%s: empty, within the limit. %s\n' "$file" "$REMOVE"
+            failed=1
+        fi
+        continue
+    fi
     if head -n 10 -- "$file" | LC_ALL=C grep -E -q -e "$GENERATED"; then
-        printf '%s: skipped, generated\n' "$file"
+        if is_exempt "$file"; then
+            printf '%s: generated, within the limit. %s\n' "$file" "$REMOVE"
+            failed=1
+        else
+            printf '%s: skipped, generated\n' "$file"
+        fi
         continue
     fi
     code=$(code_lines "$file")
@@ -62,7 +104,14 @@ for file in "$@"; do
             continue
             ;;
     esac
-    if [ "$code" -gt "$limit" ]; then
+    if is_exempt "$file"; then
+        if [ "$code" -gt "$limit" ]; then
+            printf '%s: exempt, %s code lines\n' "$file" "$code"
+        else
+            printf '%s: %s code lines, within the limit. %s\n' "$file" "$code" "$REMOVE"
+            failed=1
+        fi
+    elif [ "$code" -gt "$limit" ]; then
         printf '%s: %s code lines, the limit is %s\n' "$file" "$code" "$limit"
         failed=1
     fi

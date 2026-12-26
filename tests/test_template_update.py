@@ -19,9 +19,11 @@ def test_copy_writes_exactly_the_template_files(released: FixtureTemplate, tmp_p
     }
     assert written == {
         ".copier-answers.yml",
+        ".file-length-exempt",
         ".github/workflows/shared.yml",
         ".pre-commit-config.yaml",
         "Makefile",
+        "scripts/check-exempt-shrinks",
         "scripts/check-file-length",
     }
     answers = yaml.safe_load((target / ".copier-answers.yml").read_text())
