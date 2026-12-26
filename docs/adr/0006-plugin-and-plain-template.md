@@ -38,3 +38,5 @@ ADR 0001 asked each target repo to hold its own copy of the skills. That rule ca
 - A bootstrapped repo gets standards only when someone runs `copier update`.
 - The plugin and the template share one repo, so a change to one can need a tag for the other.
 - The tag `v0.1.0` points to the CLI. Copier picks the newest version tag, so the first tag of the new layout is `v0.2.0`.
+
+Changed by ADR 0008 on 2026-12-26: the project settings enable the plugin, but they do not install it. Each user installs it once for each clone, after they accept the folder trust dialog.

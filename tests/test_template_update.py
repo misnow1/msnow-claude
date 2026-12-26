@@ -9,11 +9,18 @@ from conftest import FixtureTemplate, commit_all, git, make_repo, render
 from pipeline_support import PYTHON_FILES
 
 COMMON_FILES = {
+    ".claude/settings.json",
     ".copier-answers.yml",
     ".file-length-exempt",
     ".github/workflows/shared.yml",
     ".pre-commit-config.yaml",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "CONTRIBUTING.md",
     "Makefile",
+    "docs/agents/domain.md",
+    "docs/agents/issue-tracker.md",
+    "docs/agents/triage-labels.md",
     "scripts/check-exempt-shrinks",
     "scripts/check-file-length",
 }

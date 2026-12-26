@@ -1,0 +1,118 @@
+# Contributing
+
+These rules apply to people and agents. CI fails a pull request that breaks a rule marked **(enforced)**. Review checks the rest.
+
+The settings in `.claude/settings.json` enable two Claude Code plugins. A plugin does not load until you install it on your machine. Install both once for each clone:
+
+1. Start Claude Code in the repo, and accept the folder trust dialog. Wait until the session finishes loading. Claude Code then adds the two marketplaces in the background.
+2. Run these commands:
+
+```text
+claude plugin install msnow@msnow-claude --scope project
+claude plugin install mattpocock-skills@mattpocock --scope project
+```
+
+Before step 1, the commands fail because the marketplaces are not known yet. If they still fail after step 1, run `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude -p /usage` once, and run the commands again.
+
+## Workflow
+
+- Every change reaches the default branch through a pull request.
+- Each pull request has one purpose. You can revert it alone.
+- Keep refactors and behaviour changes in separate pull requests.
+- A ticket can take more than one pull request. Put `Closes #N` only in the pull request that meets the ticket. In the others, write `Part of #N`.
+- Write no closing keyword near a number that the pull request does not close. GitHub reads the keyword even after "does not".
+- Write the title as a Conventional Commit, because a squash merge uses it as the commit title.
+- Write the body with `/mattpocock-skills:pr`.
+- Report an unrelated problem, and offer to file it. Do not fix it in the same pull request.
+- An agent merges only when the user asks.
+
+## Agent limits
+
+Without asking, an agent can:
+
+- read the repo, edit files, and run checks and tests
+- commit, and push a feature branch without force
+- open a pull request
+
+Deleting a tracked file in a commit counts as an edit.
+
+An agent needs the user to approve each of these:
+
+- Merge a pull request, including turning on auto-merge.
+- Push to the default branch.
+- Force push to any branch.
+- Publish a release, a tag or a package.
+- Delete anything that git cannot restore: untracked or ignored files, uncommitted changes, a branch, an issue, a release or a repo.
+- File or edit an issue that the user did not ask for.
+- Change GitHub settings.
+
+When the user is not there, the agent does not take the action. It says in the pull request what waits.
+
+## Definition of done
+
+- The change meets the acceptance criteria, or the part of the ticket that the pull request names.
+- `make check` passes **(enforced)**.
+{%- if "python" in languages %}
+- `make python-test` passes **(enforced)**.
+{%- endif %}
+- You ran the real command, or you say in the pull request why you did not.
+- The same pull request updates the docs that describe the change: the README, `docs/`, ADRs, `GLOSSARY.md`, this file, comments and help text.
+- You finish the review. Its result is under Evidence in the pull request.
+
+## Review
+
+Run `/msnow:review` on each plan before you implement it. Run it again on each diff before you open the pull request. The skill sets the rounds, the severities and the format of the result. Dependabot patch updates need no review.
+
+### What can break
+
+Empty. With no items here, the correctness reviewer uses its own default list. A list here replaces that default, so copy in each default item that you want to keep.
+
+### Extra majors
+
+This repo adds no majors yet. A major is a finding that can cause unauthorized access, data loss or deletion, or exposed secrets. List here the majors that only this repo has.
+
+## Writing
+
+Write docs, comments, commits, pull requests and issues in Simplified Technical English. Use `/msnow:unslop`.
+
+- Use 25 words or fewer in a sentence. Use 20 or fewer in an instruction.
+- Put one idea in each sentence. Use the active voice.
+- Use one word for one thing. Use the terms of this project.
+- Do not use contractions, semicolons or dashes between clauses.
+
+Run the STE linter of the skill on each changed Markdown file: `python3 <skill directory>/scripts/ste-lint.py FILE`. The skill shows its directory when it loads. Fix each hard finding. Advisory findings do not block.
+
+## Tests
+
+- Write the failing test first. Use `/mattpocock-skills:tdd`.
+- A behaviour change comes with a test. A bug fix comes with a test that fails without the fix.
+- Test what the caller sees, at the public interfaces. Do not test which internal function ran.
+- Keep tests off the network, the real config and the real data. Use a temporary folder.
+- Do not weaken or delete a test to make a change pass. If the expected behaviour changed, say so in the pull request.
+{%- if "python" in languages %}
+- `make python-test` runs pytest in Docker with a coverage report and no minimum.
+{%- endif %}
+
+## Repeatable changes
+
+A repeatable change gives the same result on each run, and someone else can run it again.
+
+- Use a script for a change to data, and for the same edit in more than five files. Do not make these changes by hand or with inline code.
+- Use an existing tool first. Otherwise write a standalone script with arguments, a dry run and tests.
+- When a change needs judgement, split it. A script writes a worksheet, a person or agent fills in the decisions, and a script applies them.
+- Commit the script with the change, and give the command in the pull request. Delete a one-off script in a later pull request.
+- Write ordinary code and prose directly. A read-only one-liner for looking around is fine.
+
+## Modules and limits
+
+- Give each module one job that you can state in a sentence.
+- Keep the public interface small. Keep decisions apart from disk, network and terminal work.
+- Delete replaced code, flags and config in the same pull request.
+{%- if languages %}
+- A source file has at most 500 code lines. Blank lines and comments do not count **(enforced)**.
+- `make length` also checks untracked files that git does not ignore, so add build output to `.gitignore`.
+- Old files over the limit go in `.file-length-exempt`. The list can only shrink **(enforced)**.
+{%- endif %}
+{%- if "python" in languages %}
+- A Python function has a cyclomatic complexity of 10 or less **(enforced)**.
+{%- endif %}
