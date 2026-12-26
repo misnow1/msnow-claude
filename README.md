@@ -12,6 +12,8 @@ Use `--vcs-ref HEAD` for now, because the tag `v0.1.0` is the old layout. Ticket
 
 The template gives each repo a `Makefile` with one `check` entry point, a pre-commit config and a file-length check. A CI workflow runs the check. `docs/adr/0005-file-length-with-scc-in-pre-commit.md` explains the check.
 
+Old files that are above the limit go in `.file-length-exempt`. The list can only shrink. The check fails for a listed file that now passes or is gone. CI fails a pull request that adds a line. `make exempt-shrinks BASE=<commit>` runs that comparison. The same script, `scripts/check-exempt-shrinks`, can serve other exempt lists.
+
 ## Plugin
 
 The plugin `msnow` holds these parts:

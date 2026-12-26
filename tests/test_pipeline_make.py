@@ -1,8 +1,9 @@
 """The Makefile of the template, run with the make of this machine and a stand-in pre-commit."""
 
+import shutil
 from pathlib import Path
 
-from conftest import commit_all, make_repo
+from conftest import REPO_ROOT, commit_all, git, make_repo
 from pipeline_support import MAKEFILE, make_project, run_make, stub_pre_commit
 
 
@@ -92,3 +93,59 @@ def test_length_fails_when_pre_commit_fails(tmp_path: Path) -> None:
     result = run_make(repo, "length", "PRE_COMMIT=false")
 
     assert result.returncode != 0
+
+
+def exempt_project(tmp_path: Path) -> tuple[Path, str]:
+    """A project with the exempt-list script and a committed list. Return it and the base commit."""
+    repo = make_project(tmp_path)
+    (repo / "scripts").mkdir()
+    shutil.copy(
+        REPO_ROOT / "template" / "scripts" / "check-exempt-shrinks",
+        repo / "scripts" / "check-exempt-shrinks",
+    )
+    (repo / ".file-length-exempt").write_text("old.py\n")
+    commit_all(repo, "chore: add the list")
+    return repo, git(repo, "rev-parse", "HEAD").strip()
+
+
+def test_exempt_shrinks_fails_when_a_change_adds_an_entry(tmp_path: Path) -> None:
+    repo, base = exempt_project(tmp_path)
+    (repo / ".file-length-exempt").write_text("old.py\nnew.py\n")
+
+    from_argument = run_make(repo, "exempt-shrinks", f"BASE={base}")
+    from_environment = run_make(repo, "exempt-shrinks", env={"BASE": base})
+
+    for result in (from_argument, from_environment):
+        assert result.returncode != 0
+        assert "new.py: added to .file-length-exempt" in result.stdout
+
+
+def test_exempt_shrinks_passes_for_an_unchanged_list_and_with_no_base(tmp_path: Path) -> None:
+    repo, base = exempt_project(tmp_path)
+
+    unchanged = run_make(repo, "exempt-shrinks", f"BASE={base}")
+    (repo / ".file-length-exempt").write_text("old.py\nnew.py\n")
+    no_base = run_make(repo, "exempt-shrinks")
+
+    assert unchanged.returncode == 0, unchanged.stdout + unchanged.stderr
+    assert no_base.returncode == 0, no_base.stdout + no_base.stderr
+    assert "no base commit" in no_base.stdout
+
+
+def test_exempt_shrinks_does_not_use_a_base_as_shell_text(tmp_path: Path) -> None:
+    repo, _ = exempt_project(tmp_path)
+
+    result = run_make(repo, "exempt-shrinks", env={"BASE": 'x"; touch pwned; "'})
+
+    assert result.returncode != 0
+    assert not (repo / "pwned").exists()
+
+
+def test_check_does_not_run_exempt_shrinks(tmp_path: Path) -> None:
+    # It needs a base commit, which only CI has. A local `make check` would have nothing to compare.
+    repo, _ = exempt_project(tmp_path)
+
+    result = run_make(repo, "-n", "check", f"PRE_COMMIT={stub_pre_commit(tmp_path)}")
+
+    assert result.returncode == 0, result.stderr
+    assert "check-exempt-shrinks" not in result.stdout
