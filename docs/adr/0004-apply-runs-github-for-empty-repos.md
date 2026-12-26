@@ -1,5 +1,7 @@
 # Run the GitHub step in apply only for an empty repo
 
+Superseded by [ADR 0006](0006-plugin-and-plain-template.md), which removes the `apply` command.
+
 The `apply` command runs the `github` step only when the local repo has no commit. It makes the first commit of that repo, and `github` pushes it. For an existing repo, `apply` writes the files, makes no commit and calls no GitHub API. The skill runs `bootstrap github .` after the bootstrap pull request merges, so the ruleset never requires checks that are not yet on the default branch (#17).
 
 We decide that a repo is empty from its local state, and not from GitHub. An existing repo then needs no network and no `gh`. We rejected a read of GitHub in each `apply`, because `apply` would then need `gh`, a login and an origin for every repo. The cost is that a rerun of `apply` does not retry a failed push. The commit stays, and `bootstrap github .` finishes the work. A local repo with commits and an empty GitHub repo counts as an existing repo. The note that `apply` prints says to commit the bootstrap files and run `bootstrap github .`, which pushes the branch itself.
