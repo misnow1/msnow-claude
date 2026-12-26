@@ -49,6 +49,11 @@ REQUIRED_CHECKS = {
 }
 
 
+# The jobs that the ruleset leaves out on purpose, and why. python-audit can fail with no change in
+# the pull request, so it would block each merge (ADR 0009).
+NOT_REQUIRED = {"python-audit"}
+
+
 def required_checks(target: Path) -> list[str]:
     """The check names in the ruleset body of the settings script, read from its dry run."""
     result = subprocess.run(

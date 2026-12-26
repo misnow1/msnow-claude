@@ -7,6 +7,9 @@
 # The repo comes from --repo or from GH_REPO. The script never guesses it, because `gh` can pick
 # the `upstream` remote of a fork.
 #
+# The script owns the ruleset default-branch and replaces its rules on each run. Put your own
+# rules in a ruleset with another name.
+#
 # A second run changes nothing. With --dry-run the script prints each call and runs no gh command.
 # A 403 or a 422 on a setting that the GitHub plan does not allow is reported and skipped.
 #
@@ -45,9 +48,9 @@ if [ -z "$repo" ]; then
     echo "no repo: give --repo OWNER/NAME or set GH_REPO" >&2
     usage
 fi
-# One slash, and only the characters of an owner and a name.
+# One slash, only the characters of an owner and a name, and no dot at the start of a part.
 case $repo in
-    */*/* | /* | */ | *[!A-Za-z0-9_./-]*) usage ;;
+    */*/* | /* | */ | .*/* | */.* | *..* | *[!A-Za-z0-9_./-]*) usage ;;
     */*) ;;
     *) usage ;;
 esac
@@ -60,9 +63,18 @@ out=
 err=
 auto_merge_off=0
 
+# A 403 counts as a plan limit only when GitHub says so. A rate limit or a missing permission also
+# answers 403, and the script must stop for those.
+plan_limit() {
+    case $err in
+        *"Upgrade to GitHub"* | *"make this repository public"*) return 0 ;;
+    esac
+    return 1
+}
+
 # call METHOD PATH [BODY]: send one request. Without a body, none is sent.
-# It returns 0 on success, 3 for HTTP 403, 4 for HTTP 422 with already_exists, 5 for any other
-# HTTP 422, and 1 for any other failure. The last error text is in $err, and the output in $out.
+# It returns 0 on success and 1 for an unknown failure. It returns 3 for HTTP 403, 4 for a 422 with
+# already_exists, and 5 for any other 422. The last error text is in $err, and the output in $out.
 call() {
     if [ "$dry" = 1 ]; then
         printf '%s %s\n' "$1" "$2"
@@ -78,7 +90,10 @@ call() {
     [ "$code" -eq 0 ] && return 0
     err=$(cat "$errfile")
     case $err in
-        *"(HTTP 403)"*) return 3 ;;
+        *"(HTTP 403)"*)
+            plan_limit && return 3
+            return 1
+            ;;
         *"(HTTP 422)"*)
             case $out in
                 *already_exists*) return 4 ;;
@@ -89,7 +104,8 @@ call() {
     return 1
 }
 
-# read_api PATH [FLAGS]: a GET with no body. Same return codes as call, and a 403 is 3.
+# read_api PATH [FLAGS]: a GET with no body. It returns 0 on success, 3 for HTTP 403, and 1 for any
+# other failure.
 read_api() {
     if [ "$dry" = 1 ]; then
         printf 'GET %s (read, not run)\n' "$1"
@@ -101,7 +117,7 @@ read_api() {
     fi
     err=$(cat "$errfile")
     case $err in
-        *"(HTTP 403)"*) return 3 ;;
+        *"(HTTP 403)"*) plan_limit && return 3 ;;
     esac
     return 1
 }
@@ -127,7 +143,7 @@ feature() {
     case $? in
         0) ;;
         3 | 5) echo "skipped: $name, the GitHub plan does not allow it" ;;
-        *) fatal "$2 $3" ;;
+        *) fatal "$1 $2" ;;
     esac
 }
 

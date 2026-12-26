@@ -2,6 +2,8 @@
 
 The template writes `scripts/github-settings`. It sets the merge method, the labels, the security settings and a ruleset for the default branch. This note records the choices that are hard to see from the script.
 
+It amends ADR 0006 and ADR 0007. ADR 0006 says that the ruleset requires the CI checks, and ADR 0007 leaves open whether it requires `python-audit`.
+
 ## The script is `sh` and `gh api`
 
 The script needs only `gh`. It sends each setting as a request to the REST API and reads a value back with the `--jq` option of `gh`. It does not need Python, `jq` or a token that the script manages. The other scripts of the template are `sh` too.
@@ -34,7 +36,9 @@ The checks come from a Copier answer, so a change to the languages changes them.
 
 ## A 403 or a 422 is a plan limit
 
-GitHub answers 403 for a feature that the plan does not allow, for example rulesets on a private repo of the free plan. For secret scanning, push protection and the other security settings, it can also answer 422. The script reports each of these as "skipped" and goes on. The bodies of these calls do not change and the tests check them, so a 422 means a plan limit and not a wrong body.
+GitHub answers 403 for a feature that the plan does not allow, for example rulesets on a private repo of the free plan. The message then says "Upgrade to GitHub" or "make this repository public". For secret scanning, push protection and the other security settings, it can also answer 422. The script reports each of these as "skipped" and goes on.
+
+A 403 with another message stops the script. A rate limit and a missing permission both answer 403, and a skip would hide them. A plan limit that uses new wording therefore stops the script until someone adds the wording to `plan_limit`. The bodies of these calls do not change and the tests check them, so a 422 means a plan limit and not a wrong body.
 
 Any other failure prints the error and stops the script with a non-zero exit code.
 
@@ -45,6 +49,7 @@ Two cases need the answer `sweep`:
 
 ## Limits we accept
 
-- A plan limit and a missing permission both answer 403. The script cannot tell them apart, so a user who lacks admin rights sees "skipped" for each setting and not an error about rights.
+- The script tells a plan limit from a missing permission only by the wording of the message. A user without admin rights gets an error at the first call, the PATCH of the merge settings.
+- The script owns the ruleset `default-branch`. A run replaces its rules, so a rule that a user adds there is lost. A user puts own rules in a ruleset with another name.
 - The script does not remove a setting that a later version of the template drops. It also does not remove a label or a check that the user added.
 - The script runs only on a repo where the user is an admin, and only when the user runs it. An agent needs the user to approve each change to GitHub settings (ADR 0008).

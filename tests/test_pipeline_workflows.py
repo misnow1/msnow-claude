@@ -9,6 +9,7 @@ import yaml
 from conftest import REPO_ROOT, FixtureTemplate
 from pipeline_support import (
     LANGUAGE_SETS,
+    NOT_REQUIRED,
     REQUIRED_CHECKS,
     rendered_repo,
     required_checks,
@@ -196,6 +197,14 @@ def test_the_generated_workflows_follow_the_rules_for_the_required_checks(
 
     assert required == REQUIRED_CHECKS[name]
     assert workflow_problems(files, required) == []
+    # The other way round: a job that the ruleset does not require is on the list of exceptions.
+    # A new job, for example from #38, then fails here until the script requires it.
+    jobs = {
+        job.get("name", job_id)
+        for text in files.values()
+        for job_id, job in yaml.safe_load(text)["jobs"].items()
+    }
+    assert jobs - NOT_REQUIRED == set(required)
 
 
 def test_the_file_length_job_calls_the_shared_make_target() -> None:

@@ -13,6 +13,7 @@ from gh_stub import Call, GhStub
 from pipeline_support import REQUIRED_CHECKS, rendered_repo
 
 R = "repos/o/r"
+PLAN_LIMIT = "Upgrade to GitHub Pro or make this repository public to enable this feature."
 RULESETS = f"{R}/rulesets?includes_parents=false"
 LABELS = ["needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "wontfix"]
 SECURITY_CALLS = {
@@ -106,7 +107,9 @@ def test_no_repo_is_a_usage_error_and_runs_no_gh_command(
 
 
 @pytest.mark.parametrize(
-    "repo", ["o", "a/b/c", "o/r;x", ""], ids=["one part", "three", "shell", "empty"]
+    "repo",
+    ["o", "a/b/c", "o/r;x", "", "o/..", "../..", ".a/b"],
+    ids=["one part", "three", "shell", "empty", "dots", "two dots", "leading dot"],
 )
 def test_a_repo_that_is_not_owner_and_name_is_a_usage_error(
     settings: SettingsFactory, repo: str
@@ -168,8 +171,12 @@ def test_a_new_repo_gets_each_triage_label_and_the_names_match_the_triage_doc(
     assert [body["name"] for body in posted] == LABELS
     assert all(body["color"] and body["description"] for body in posted)
     doc = (run.target / "docs" / "agents" / "triage-labels.md").read_text()
-    in_doc = re.findall(r"^\| `[^`]+`\s*\| `([^`]+)`", doc, re.MULTILINE)
-    assert in_doc == LABELS
+    rows = re.findall(r"^\| `[^`]+`\s*\| `([^`]+)`\s*\| ([^|]+?)\s*\|", doc, re.MULTILINE)
+    assert [name for name, _ in rows] == LABELS
+    # The script says the same as the doc about each label.
+    assert [(body["name"], body["description"]) for body in posted] == [
+        (name, meaning) for name, meaning in rows
+    ]
 
 
 def test_an_existing_label_is_updated_and_not_created_again(settings: SettingsFactory) -> None:
@@ -216,7 +223,8 @@ def test_a_security_setting_that_the_plan_does_not_allow_is_skipped_and_the_rest
 ) -> None:
     run = settings()
     method, path, body = SECURITY_CALLS[feature]
-    run.gh.fail(method, path, status, "not available", when=body)
+    message = PLAN_LIMIT if status == 403 else "Validation Failed"
+    run.gh.fail(method, path, status, message, when=body)
 
     result = run.apply()
 
@@ -335,7 +343,7 @@ def test_a_403_on_the_ruleset_with_native_exits_and_names_sweep(
     settings: SettingsFactory, method: str, path: str
 ) -> None:
     run = settings(automerge="native")
-    run.gh.fail(method, path, 403, "Upgrade to GitHub Pro")
+    run.gh.fail(method, path, 403, PLAN_LIMIT)
 
     result = run.apply()
 
@@ -352,7 +360,7 @@ def test_a_403_on_the_ruleset_with_sweep_is_reported_and_skipped(
     settings: SettingsFactory, method: str, path: str
 ) -> None:
     run = settings(automerge="sweep")
-    run.gh.fail(method, path, 403, "Upgrade to GitHub Pro")
+    run.gh.fail(method, path, 403, PLAN_LIMIT)
 
     result = run.apply()
 
@@ -378,7 +386,7 @@ def test_any_other_failure_exits_with_the_error(
     assert f"HTTP {status}" in result.stderr
 
 
-def test_auto_merge_that_stays_off_fails_native_and_is_reported_for_sweep(
+def test_auto_merge_that_stays_off_fails_native(
     settings: SettingsFactory,
 ) -> None:
     native = settings(automerge="native")
@@ -417,3 +425,53 @@ def test_the_stand_in_rejects_paginate_with_input(tmp_path: Path) -> None:
 
     assert result.returncode == 1
     assert "--paginate" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", RULESETS),
+        ("POST", f"{R}/rulesets"),
+        ("PUT", f"{R}/vulnerability-alerts"),
+        ("PATCH", R),
+    ],
+    ids=["ruleset lookup", "ruleset write", "security setting", "merge settings"],
+)
+@pytest.mark.parametrize(
+    "message", ["API rate limit exceeded", "Must have admin rights to Repository."]
+)
+@pytest.mark.parametrize("automerge", ["native", "sweep"])
+def test_a_403_that_is_not_a_plan_limit_stops_the_script(
+    settings: SettingsFactory, automerge: str, message: str, method: str, path: str
+) -> None:
+    run = settings(automerge=automerge)
+    run.gh.fail(method, path, 403, message)
+
+    result = run.apply()
+
+    assert result.returncode != 0
+    assert "skipped" not in result.stdout
+    assert message in result.stderr
+    assert "sweep" not in result.stderr
+
+
+def test_the_error_of_a_feature_call_names_the_method_and_the_path(
+    settings: SettingsFactory,
+) -> None:
+    run = settings()
+    run.gh.fail("PUT", f"{R}/vulnerability-alerts", 500, "boom")
+
+    result = run.apply()
+
+    assert result.returncode != 0
+    assert f"PUT {R}/vulnerability-alerts:" in result.stderr
+
+
+def test_a_422_on_the_ruleset_write_stops_the_script(settings: SettingsFactory) -> None:
+    run = settings(automerge="sweep")
+    run.gh.fail("POST", f"{R}/rulesets", 422, "Validation Failed")
+
+    result = run.apply()
+
+    assert result.returncode != 0
+    assert "HTTP 422" in result.stderr
