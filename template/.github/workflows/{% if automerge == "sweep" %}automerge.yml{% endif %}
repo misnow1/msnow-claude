@@ -1,0 +1,141 @@
+name: automerge
+
+# Merge Dependabot pull requests that are green and hold only patch updates. This is for a repo
+# whose plan has no rulesets, such as a private repo on the free plan. GitHub auto-merge needs a
+# required check to wait for, so it does not work there. This workflow polls instead.
+#
+# A pull request merges only when all of these hold:
+# - Its author is Dependabot, and so is the author of each commit.
+# - It is not a draft, and it has no conflict.
+# - It has at least one check, and each check has finished with a pass.
+# - Each update is a patch (scripts/dependabot-patch-only).
+#
+# The two steps use different tokens. The first step reads the checks with GITHUB_TOKEN. The second
+# step merges with the secret PR_UPDATE_TOKEN, a token that you create by hand (CONTRIBUTING.md).
+# A merge with GITHUB_TOKEN would not start the workflows on the default branch.
+# No step runs code of a pull request.
+
+on:
+  # Sweep when a check workflow finishes. The workflow that finishes last makes the pull request green.
+  workflow_run:
+    workflows: [Shared checks, Python checks]
+    types: [completed]
+  # A safety net for anything that the event missed.
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+# Two sweeps must not race on the same pull request.
+concurrency:
+  group: automerge
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+  # gh reads the workflow of a check run through Actions.
+  actions: read
+
+jobs:
+  sweep:
+    name: sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Classify open pull requests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          base=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)
+          gh pr list --repo "$REPO" --base "$base" --state open --limit 100 \
+              --json number,author,isDraft,mergeable,headRefOid,statusCheckRollup \
+              > "$RUNNER_TEMP/prs.json"
+
+          # A check run has a status and a conclusion. An older status has only a state. Both
+          # become one status and one result. Only a finished check with a pass counts as green.
+          # The check of this workflow is in the rollup of the pull request and is still running,
+          # so the filter leaves it out by workflow name and by job name.
+          jq -r '
+            def norm:
+              {
+                status: (if (.status // "") != "" then .status else "COMPLETED" end),
+                result: (if (.conclusion // "") != "" then .conclusion
+                         elif (.state // "") != "" then .state
+                         else "" end)
+              };
+            def rollup:
+              [ (.statusCheckRollup // [])[]
+                | select((.workflowName // "") != "automerge")
+                | select((.name // "") != "sweep") ] as $checks
+              | if ($checks | length) == 0 then "no-checks"
+                elif all($checks[] | norm;
+                         .status == "COMPLETED"
+                         and (.result == "SUCCESS" or .result == "NEUTRAL" or .result == "SKIPPED"))
+                then "green"
+                else "not-green" end;
+            .[]
+            | select(.author.login | IN("app/dependabot", "dependabot[bot]", "dependabot"))
+            | (if .isDraft then "draft"
+               elif .mergeable != "MERGEABLE" then "mergeable=" + (.mergeable // "UNKNOWN")
+               else rollup end) as $verdict
+            | [.number, $verdict, .headRefOid] | @tsv
+          ' "$RUNNER_TEMP/prs.json" > "$RUNNER_TEMP/candidates.tsv"
+
+          # A green pull request must also hold only commits of Dependabot, and only patch updates.
+          # A commit of a person adds no update entry, so the commit authors are checked first.
+          : > "$RUNNER_TEMP/ready.tsv"
+          while IFS=$'\t' read -r num verdict sha; do
+              if [ "$verdict" = green ]; then
+                  authors=$(gh api "repos/$REPO/pulls/$num/commits" --paginate \
+                      --jq '.[] | (.author.login // "none")' </dev/null)
+                  only_dependabot=1
+                  [ -n "$authors" ] || only_dependabot=0
+                  while IFS= read -r author; do
+                      [ "$author" = "dependabot[bot]" ] || only_dependabot=0
+                  done <<<"$authors"
+                  messages=$(gh api "repos/$REPO/pulls/$num/commits" --paginate \
+                      --jq '.[].commit.message + "\u001e"' </dev/null)
+                  if [ "$only_dependabot" = 0 ]; then
+                      verdict="held: a commit is not from Dependabot"
+                  elif ! printf '%s\n' "$messages" | sh scripts/dependabot-patch-only commits >/dev/null; then
+                      verdict="held: an update is not a patch"
+                  else
+                      printf '%s\t%s\n' "$num" "$sha" >> "$RUNNER_TEMP/ready.tsv"
+                  fi
+              fi
+              echo "PR #$num: $verdict"
+          done < "$RUNNER_TEMP/candidates.tsv"
+
+      # A separate step, so the secret is in scope only for the merge and not for the queries above.
+      - name: Merge each pull request that is ready
+        env:
+          GH_TOKEN: ${{ secrets.PR_UPDATE_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ ! -s "$RUNNER_TEMP/ready.tsv" ]; then
+              echo "Nothing to merge." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+          fi
+          if [ -z "${GH_TOKEN:-}" ]; then
+              echo "::error::The secret PR_UPDATE_TOKEN is empty. Create it as CONTRIBUTING.md says."
+              exit 1
+          fi
+          merged=0
+          while IFS=$'\t' read -r num sha; do
+              if gh pr merge "$num" --repo "$REPO" --squash --delete-branch \
+                  --match-head-commit "$sha" </dev/null; then
+                  merged=$((merged + 1))
+              else
+                  echo "::warning::The merge of PR #$num failed."
+              fi
+          done < "$RUNNER_TEMP/ready.tsv"
+          echo "Merged $merged pull request(s)." >> "$GITHUB_STEP_SUMMARY"

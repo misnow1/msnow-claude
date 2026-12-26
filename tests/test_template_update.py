@@ -12,6 +12,7 @@ COMMON_FILES = {
     ".claude/settings.json",
     ".copier-answers.yml",
     ".file-length-exempt",
+    ".github/dependabot.yml",
     ".github/workflows/shared.yml",
     ".pre-commit-config.yaml",
     "AGENTS.md",
@@ -23,7 +24,12 @@ COMMON_FILES = {
     "docs/agents/triage-labels.md",
     "scripts/check-exempt-shrinks",
     "scripts/check-file-length",
+    "scripts/dependabot-patch-only",
     "scripts/github-settings",
+}
+AUTOMERGE_FILES = {
+    "native": {".github/workflows/dependabot-auto-merge.yml"},
+    "sweep": {".github/workflows/automerge.yml"},
 }
 
 
@@ -40,14 +46,19 @@ def written_files(target: Path) -> set[str]:
     [([], COMMON_FILES), (["python"], COMMON_FILES | PYTHON_FILES)],
     ids=["no language", "python"],
 )
+@pytest.mark.parametrize("automerge", ["native", "sweep"])
 def test_copy_writes_exactly_the_template_files(
-    released: FixtureTemplate, tmp_path: Path, languages: list[str], expected: set[str]
+    released: FixtureTemplate,
+    tmp_path: Path,
+    languages: list[str],
+    expected: set[str],
+    automerge: str,
 ) -> None:
     target = make_repo(tmp_path / "repo")
 
-    render(released.path, target, languages)
+    render(released.path, target, languages, automerge)
 
-    assert written_files(target) == expected
+    assert written_files(target) == expected | AUTOMERGE_FILES[automerge]
     answers = yaml.safe_load((target / ".copier-answers.yml").read_text())
     assert answers["languages"] == languages
     assert answers["_commit"] == "v0.1.0"

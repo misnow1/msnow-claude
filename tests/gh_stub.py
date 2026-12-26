@@ -6,6 +6,9 @@ The stand-in acts like the real command where the script can see it:
 - `--paginate` together with `--input` fails, as it does in the real command.
 - `--jq` runs the real `jq` on the response.
 - Labels and rulesets that a POST creates stay in the state for the next call and the next run.
+- The workflows of the template also call `gh pr list`, `gh pr merge` and `gh repo view`. The state
+  holds what they print: `pr_list`, `default_branch` and `branch_rules`. It also holds `commits`
+  and `pr_files`, by PR number.
 """
 
 import json
@@ -78,6 +81,12 @@ def handle(method, rest, data, state):
         state["next_id"] += 1
         state["rulesets"].append(ruleset)
         return ruleset
+    if base.startswith("rules/branches/"):
+        return state["branch_rules"]
+    if base.startswith("pulls/") and base.endswith("/files"):
+        return state["pr_files"].get(base.split("/")[1], [])
+    if base.startswith("pulls/") and base.endswith("/commits"):
+        return state["commits"].get(base.split("/")[1], [])
     if base.startswith("rulesets/") and method == "PUT":
         for ruleset in state["rulesets"]:
             if ruleset["id"] == int(base.split("/", 1)[1]):
@@ -92,8 +101,24 @@ call = parse(argv)
 call["body"] = sys.stdin.read() if "--input" in call["flags"] else None
 with LOG.open("a") as log:
     log.write(json.dumps({**call, "argv": argv}) + "\n")
+if argv[:1] == ["pr"] or argv[:2] == ["repo", "view"]:
+    state = json.loads(STATE.read_text()) if STATE.exists() else {}
+    if argv[:2] == ["pr", "merge"]:
+        number = next(a for a in argv[2:] if a.isdigit() or a.startswith("http"))
+        if number in state.get("pr_fail", []):
+            fail(1, "merge failed")
+    elif argv[:2] == ["pr", "list"]:
+        print(json.dumps(state.get("pr_list", [])))
+    elif argv[:2] == ["repo", "view"]:
+        text = json.dumps({"defaultBranchRef": {"name": state.get("default_branch", "main")}})
+        if call["jq"]:
+            text = subprocess.run(
+                ["jq", "-r", call["jq"]], input=text, capture_output=True, text=True, check=True
+            ).stdout
+        print(text.rstrip("\n"))
+    sys.exit(0)
 if argv[:1] != ["api"] or call["path"] is None:
-    fail(1, "this stand-in has only the api command")
+    fail(1, "this stand-in has only the commands api, pr and repo view")
 if "--paginate" in call["flags"] and "--input" in call["flags"]:
     print("the `--paginate` option is not supported with `--input`", file=sys.stderr)
     sys.exit(1)
@@ -105,6 +130,12 @@ state = {
     "fail": {},
     "fail_when": [],
     "ignore": [],
+    "pr_list": [],
+    "pr_fail": [],
+    "default_branch": "main",
+    "branch_rules": [],
+    "commits": {},
+    "pr_files": {},
 }
 if STATE.exists():
     state.update(json.loads(STATE.read_text()))
@@ -184,6 +215,16 @@ class GhStub:
             Call(e["method"], e["path"], e["flags"], json.loads(e["body"]) if e["body"] else None)
             for e in entries
         ]
+
+    def commands(self, *words: str) -> list[list[str]]:
+        """The arguments of each call that starts with these words, for example `pr`, `merge`."""
+        log = self.root / "calls.jsonl"
+        entries = (
+            [json.loads(line)["argv"] for line in log.read_text().splitlines()]
+            if log.exists()
+            else []
+        )
+        return [argv for argv in entries if argv[: len(words)] == list(words)]
 
     def writes(self) -> list[Call]:
         return [call for call in self.calls() if call.method != "GET"]

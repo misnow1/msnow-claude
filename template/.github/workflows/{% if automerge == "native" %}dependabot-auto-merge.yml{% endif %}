@@ -1,0 +1,123 @@
+name: Dependabot auto-merge
+
+# Turn on GitHub auto-merge for a Dependabot pull request when each update is a patch. Auto-merge
+# then waits for the required checks of the ruleset. A pull request with any other update waits for
+# a person.
+#
+# The trigger is pull_request, because GitHub blocks pull_request_target on public repos by default.
+# A pull request runs the workflow file of its own merge commit. So a Dependabot bump of an action
+# in this file would run the new version with a write token, before anyone reviews it. The guard
+# job stops that. It uses no action, it holds each pull request that changes this workflow or the
+# rule script, and the write job needs it (needs: guard).
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    name: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      safe: ${{ steps.files.outputs.safe }}
+    steps:
+      - name: Check that the pull request leaves the auto-merge files alone
+        id: files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          set -eu
+          # A renamed file counts under both of its names. No file at all is a hold too.
+          files=$(gh api "repos/$REPO/pulls/$NUMBER/files" --paginate \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+          safe=true
+          [ -n "$files" ] || { safe=false; echo "held: the file list is empty"; }
+          while IFS= read -r file; do
+              case $file in
+                  .github/workflows/dependabot-auto-merge.yml | scripts/dependabot-patch-only)
+                      safe=false
+                      echo "held: this pull request changes $file"
+                      ;;
+              esac
+          done <<EOT
+          $files
+          EOT
+          if [ "$safe" = false ]; then
+              gh pr merge --disable-auto "$PR_URL" || true
+          fi
+          echo "safe=$safe" >> "$GITHUB_OUTPUT"
+
+      - name: Turn off auto-merge when the guard fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --disable-auto "$PR_URL" || true
+
+  auto-merge:
+    name: auto-merge
+    needs: guard
+    if: needs.guard.outputs.safe == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+    steps:
+      - name: Read the Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enable auto-merge for a patch update, or hold the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          REPO: ${{ github.repository }}
+          UPDATES: ${{ steps.metadata.outputs.updated-dependencies-json }}
+        run: |
+          set -eu
+          hold() {
+              echo "held: $1"
+              gh pr merge --disable-auto "$PR_URL" || true
+          }
+          if ! printf '%s' "$UPDATES" | jq -r '.[] | .updateType // "none"' |
+              sh scripts/dependabot-patch-only types; then
+              hold "an update of this pull request is not a patch"
+              exit 0
+          fi
+          # Without a required check, gh pr merge --auto merges a clean pull request at once.
+          rules=$(gh api "repos/$REPO/rules/branches/$BASE" \
+              --jq '[.[] | select(.type == "required_status_checks")] | length')
+          if [ "$rules" -eq 0 ]; then
+              hold "no rule on $BASE has a required status check, so auto-merge would not wait for CI"
+              exit 0
+          fi
+          # The head commit is the one that the metadata step read. A newer head does not inherit this.
+          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+
+      - name: Turn off auto-merge after a failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --disable-auto "$PR_URL" || true
