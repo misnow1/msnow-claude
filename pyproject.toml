@@ -1,26 +1,17 @@
 [project]
-name = "msnow-bootstrap"
+name = "msnow-claude"
 version = "0.1.0"
-description = "Apply development standards to a repo."
+description = "My development standards, as a Copier template."
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = ["copier>=9.19,<9.20", "packaging>=23", "pydantic>=2.14,<3", "pyyaml>=6,<7"]
-
-[project.scripts]
-bootstrap = "bootstrap.cli:main"
+dependencies = []
 
 [dependency-groups]
-dev = ["jinja2>=3,<4", "mypy>=2.4,<3", "pytest>=9.2,<10", "ruff>=0.17,<0.18", "types-pyyaml>=6,<7"]
-
-[build-system]
-requires = ["uv_build>=0.9.30,<0.14"]
-build-backend = "uv_build"
-
-[tool.uv.build-backend]
-module-name = "bootstrap"
+dev = ["copier>=9.19,<9.20", "mypy>=2.4,<3", "pytest>=9.2,<10", "pyyaml>=6,<7", "ruff>=0.17,<0.18", "types-pyyaml>=6,<7"]
 
 [tool.uv]
 required-version = ">=0.9.30"
+package = false
 
 [tool.pytest.ini_options]
 markers = ["network: runs the real pre-commit, Go and scc, so it needs network on its first run"]

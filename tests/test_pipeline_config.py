@@ -1,26 +1,19 @@
-"""The rendered pre-commit config, the limit text of AGENTS.md, the pins and reapplying."""
+"""The rendered pre-commit config and the pins of the tools."""
 
 import re
 from pathlib import Path
 
 import pytest
-from conftest import FixtureTemplate, commit_all, git
-from pipeline_support import (
-    LANGUAGE_SETS,
-    MAKEFILE,
-    TYPES,
-    Apply,
-    applied_repo,
-    length_hook,
-)
+from conftest import FixtureTemplate
+from pipeline_support import LANGUAGE_SETS, MAKEFILE, TYPES, length_hook, rendered_repo
 
 
 @pytest.mark.parametrize("name", LANGUAGE_SETS)
-def test_length_hook_covers_the_detected_languages(
-    tmp_path: Path, released: FixtureTemplate, run_apply: Apply, name: str
+def test_length_hook_covers_the_chosen_languages(
+    tmp_path: Path, released: FixtureTemplate, name: str
 ) -> None:
     languages = LANGUAGE_SETS[name]
-    target = applied_repo(tmp_path, released, run_apply, languages)
+    target = rendered_repo(tmp_path, released, languages)
 
     hook = length_hook(target)
 
@@ -38,16 +31,6 @@ def test_length_hook_covers_the_detected_languages(
     assert hook["types_or"] == [t for language in languages for t in TYPES[language]]
 
 
-def test_the_limit_in_agents_md_is_the_limit_of_the_hook(
-    tmp_path: Path, released: FixtureTemplate, run_apply: Apply
-) -> None:
-    target = applied_repo(tmp_path, released, run_apply, ["python"])
-
-    stated = re.findall(r"at most (\d+) code lines", (target / "AGENTS.md").read_text())
-
-    assert stated == [length_hook(target)["args"][1]]
-
-
 def test_the_tools_are_pinned_to_exact_versions() -> None:
     makefile = MAKEFILE.read_text()
 
@@ -57,15 +40,3 @@ def test_the_tools_are_pinned_to_exact_versions() -> None:
         rf"--python 3\.\d+ --exclude-newer {timestamp} pre-commit@\$\(PRE_COMMIT_VERSION\)",
         makefile,
     )
-
-
-def test_a_second_apply_changes_no_file(
-    tmp_path: Path, released: FixtureTemplate, run_apply: Apply
-) -> None:
-    target = applied_repo(tmp_path, released, run_apply, ["python"])
-    commit_all(target)
-
-    again = run_apply(target, released.path)
-
-    assert again.returncode == 0, again.stderr
-    assert git(target, "status", "--porcelain") == ""
