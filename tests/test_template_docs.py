@@ -1,0 +1,168 @@
+"""The agent docs and the Claude settings that the template writes."""
+
+import json
+import re
+import tomllib
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+from conftest import REPO_ROOT, FixtureTemplate
+from pipeline_support import LANGUAGE_SETS, length_hook, rendered_repo
+
+SECTIONS = [
+    "Workflow",
+    "Agent limits",
+    "Definition of done",
+    "Review",
+    "Writing",
+    "Tests",
+    "Repeatable changes",
+    "Modules and limits",
+]
+AGENT_DOCS = [
+    "docs/agents/domain.md",
+    "docs/agents/issue-tracker.md",
+    "docs/agents/triage-labels.md",
+]
+SHA = re.compile(r"^[0-9a-f]{40}$")
+
+
+@dataclass
+class Rendered:
+    root: Path
+    languages: list[str]
+
+    def text(self, name: str) -> str:
+        return (self.root / name).read_text()
+
+
+@pytest.fixture(params=list(LANGUAGE_SETS))
+def rendered(request: pytest.FixtureRequest, tmp_path: Path, released: FixtureTemplate) -> Rendered:
+    languages = LANGUAGE_SETS[request.param]
+    return Rendered(rendered_repo(tmp_path, released, languages), languages)
+
+
+def section(text: str, name: str) -> str:
+    match = re.search(rf"^## {re.escape(name)}\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+    assert match, f"no section {name}"
+    return match.group(1)
+
+
+def test_contributing_has_the_sections_in_order(rendered: Rendered) -> None:
+    text = rendered.text("CONTRIBUTING.md")
+
+    assert re.findall(r"^## (.+)$", text, re.MULTILINE) == SECTIONS
+
+
+def test_workflow_and_agent_limits_hold_the_rules_of_the_ticket(rendered: Rendered) -> None:
+    text = rendered.text("CONTRIBUTING.md")
+
+    workflow = section(text, "Workflow")
+    for phrase in ["one purpose", "revert", "separate pull requests", "`Closes #N`", "merges only"]:
+        assert phrase in workflow
+    limits = section(text, "Agent limits").lower()
+    for phrase in ["merge", "default branch", "force push", "publish", "delete", "github settings"]:
+        assert phrase in limits
+
+
+def test_contributing_states_the_limits_of_the_checks(rendered: Rendered) -> None:
+    text = rendered.text("CONTRIBUTING.md")
+    lines = text.splitlines()
+    length_lines = [line for line in lines if "code lines" in line]
+    complexity_lines = [line for line in lines if "complexity" in line.lower()]
+
+    if not rendered.languages:
+        assert length_lines == []
+        assert complexity_lines == []
+        return
+    args = length_hook(rendered.root)["args"]
+    limit = args[args.index("--limit") + 1]
+    maximum = tomllib.loads(rendered.text("ruff.toml"))["lint"]["mccabe"]["max-complexity"]
+    # Each limit sits alone on a list line, so a joined line fails.
+    (length_line,) = length_lines
+    (complexity_line,) = complexity_lines
+    assert length_line.startswith("- ")
+    assert f"at most {limit} code lines" in length_line
+    assert "complexity" not in length_line.lower()
+    assert complexity_line.startswith("- ")
+    assert f"complexity of {maximum} or less" in complexity_line
+    assert "code lines" not in complexity_line
+
+
+def test_contributing_names_the_python_test_only_for_python(rendered: Rendered) -> None:
+    text = rendered.text("CONTRIBUTING.md")
+
+    assert ("make python-test" in text) == ("python" in rendered.languages)
+
+
+def test_contributing_has_no_empty_list_item(rendered: Rendered) -> None:
+    text = rendered.text("CONTRIBUTING.md")
+
+    assert [line for line in text.splitlines() if re.fullmatch(r"\s*[-*]\s*", line)] == []
+
+
+def test_contributing_has_the_review_slots(rendered: Rendered) -> None:
+    text = rendered.text("CONTRIBUTING.md")
+
+    review = section(text, "Review")
+    assert "/msnow:review" in review
+    assert review.index("### What can break") < review.index("### Extra majors")
+
+
+def test_contributing_gives_the_plugin_set_up(rendered: Rendered) -> None:
+    text = rendered.text("CONTRIBUTING.md")
+
+    install = "claude plugin install"
+    assert f"{install} msnow@msnow-claude --scope project" in text
+    assert f"{install} mattpocock-skills@mattpocock --scope project" in text
+    # The marketplaces exist only after the trust dialog, so the dialog comes first.
+    assert text.index("trust dialog") < text.index(install)
+
+
+def test_claude_md_imports_agents_md(rendered: Rendered) -> None:
+    assert rendered.text("CLAUDE.md") == "@AGENTS.md\n"
+
+
+def test_agents_md_points_to_files_that_exist(rendered: Rendered) -> None:
+    text = rendered.text("AGENTS.md")
+
+    paths = [p for p in re.findall(r"`([^`]+)`", text) if p.endswith(".md") or "/" in p]
+
+    assert {"CONTRIBUTING.md", *AGENT_DOCS} <= set(paths)
+    assert [p for p in paths if not (rendered.root / p).is_file()] == []
+
+
+def test_the_triage_doc_names_the_five_labels(rendered: Rendered) -> None:
+    text = rendered.text("docs/agents/triage-labels.md")
+
+    labels = ["needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "wontfix"]
+    assert [label for label in labels if f"`{label}`" not in text] == []
+
+
+def test_the_settings_enable_the_plugins(rendered: Rendered) -> None:
+    settings = json.loads(rendered.text(".claude/settings.json"))
+    marketplace = json.loads((REPO_ROOT / ".claude-plugin" / "marketplace.json").read_text())
+    ours = marketplace["name"]
+    plugin = marketplace["plugins"][0]["name"]
+
+    assert settings["model"] == "opusplan"
+    assert settings["autoMemoryEnabled"] is False
+    assert "env" not in settings
+    sources = {name: entry["source"] for name, entry in settings["extraKnownMarketplaces"].items()}
+    assert sources[ours] == {"source": "github", "repo": "misnow1/msnow-claude"}
+    pinned = sources["mattpocock"]
+    assert pinned["source"] == "github"
+    assert pinned["repo"] == "mattpocock/skills"
+    assert SHA.match(pinned["ref"])
+    assert settings["enabledPlugins"] == {
+        f"{plugin}@{ours}": True,
+        "mattpocock-skills@mattpocock": True,
+    }
+
+
+def test_the_template_has_no_raw_claude_or_agents_md() -> None:
+    # Claude Code loads a nested CLAUDE.md of this repo. The .jinja suffix keeps these out.
+    raw = [p for p in (REPO_ROOT / "template").rglob("*") if p.name in {"CLAUDE.md", "AGENTS.md"}]
+
+    assert raw == []
