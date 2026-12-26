@@ -1,0 +1,7 @@
+{
+  "name": "msnow",
+  "description": "My review skill, reviewer agents and prose rules for Claude Code.",
+  "author": { "name": "misnow1" },
+  "license": "MIT",
+  "repository": "https://github.com/misnow1/msnow-claude"
+}
