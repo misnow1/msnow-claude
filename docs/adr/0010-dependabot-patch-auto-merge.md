@@ -70,3 +70,5 @@ We ran the template on two scratch repos, one public with the answer `native` an
 - **Workflows permission.** The token had write access to contents and pull requests only. With it, a manual probe merged a pull request that changed a workflow file. So the token does not need the permission Workflows.
 - **Not settled.** A merge from the `workflow_run` trigger did not happen, because Dependabot opened no second patch pull request. We do not know whether a `workflow_run` run gets the secret.
 - **Free plan.** On the private repo, the settings script skipped the ruleset, secret scanning and `allow_auto_merge`, as designed. The answer `native` there exits 1 and names `sweep`.
+
+Changed by ADR 0011 on 2026-12-26: the pre-commit config now has a hook from a remote repo, `markdownlint-cli2`. So the `pre-commit` ecosystem finds it, and a patch update of it merges with no review. The hook runs on developer machines through `make check`.

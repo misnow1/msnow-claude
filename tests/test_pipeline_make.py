@@ -4,6 +4,7 @@ import re
 import shutil
 from pathlib import Path
 
+import pytest
 from conftest import REPO_ROOT, FixtureTemplate, commit_all, git, make_repo
 from pipeline_support import (
     MAKEFILE,
@@ -46,7 +47,26 @@ def test_check_fails_when_a_language_target_fails(tmp_path: Path) -> None:
     assert result.returncode != 0
 
 
-def test_length_gives_pre_commit_the_files_that_git_does_not_ignore(tmp_path: Path) -> None:
+# The targets that run one pre-commit hook with each file that git does not ignore. Each target
+# is the id or the alias of its hook.
+HOOK_TARGETS = ["length", "markdownlint", "links"]
+
+
+def test_check_runs_the_hooks_of_the_length_and_docs_checks(tmp_path: Path) -> None:
+    repo = make_project(tmp_path)
+
+    result = run_make(repo, "check", f"PRE_COMMIT={stub_pre_commit(tmp_path)}")
+
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    ran = [lines[i + 1] for i, line in enumerate(lines) if line == "run"]
+    assert sorted(ran) == sorted(HOOK_TARGETS)
+
+
+@pytest.mark.parametrize("target", HOOK_TARGETS)
+def test_a_hook_target_gives_pre_commit_the_files_that_git_does_not_ignore(
+    tmp_path: Path, target: str
+) -> None:
     repo = make_project(tmp_path)
     (repo / ".gitignore").write_text("ignored.py\n")
     commit_all(repo)
@@ -55,11 +75,11 @@ def test_length_gives_pre_commit_the_files_that_git_does_not_ignore(tmp_path: Pa
         (repo / name).write_text("x = 1\n")
     stub = stub_pre_commit(tmp_path)
 
-    result = run_make(repo, "length", f"PRE_COMMIT={stub}")
+    result = run_make(repo, target, f"PRE_COMMIT={stub}")
 
     assert result.returncode == 0, result.stderr
     lines = result.stdout.splitlines()
-    assert lines[:3] == ["run", "length", "--files"]
+    assert lines[:3] == ["run", target, "--files"]
     # Tracked and untracked files. A new file is checked before its commit. Each path starts
     # with `./`, so pre-commit never reads a name such as `-o` as an option.
     assert set(lines[3:]) == {
@@ -67,27 +87,31 @@ def test_length_gives_pre_commit_the_files_that_git_does_not_ignore(tmp_path: Pa
     }  # fmt: skip
 
 
-def test_length_with_no_files_does_nothing(tmp_path: Path) -> None:
+@pytest.mark.parametrize("target", HOOK_TARGETS)
+def test_a_hook_target_with_no_files_does_nothing_and_says_which_target(
+    tmp_path: Path, target: str
+) -> None:
     repo = make_repo(tmp_path / "empty")
     (repo / "Makefile").write_text(MAKEFILE.read_text())
     (repo / ".git" / "info" / "exclude").write_text("*\n")
     stub = stub_pre_commit(tmp_path)
 
-    result = run_make(repo, "length", f"PRE_COMMIT={stub}")
+    result = run_make(repo, target, f"PRE_COMMIT={stub}")
 
     assert result.returncode == 0, result.stderr
-    assert "no files" in result.stdout
+    assert f"{target}: no files" in result.stdout
     assert not (tmp_path / "stub-pre-commit.log").exists()  # pre-commit did not run
 
 
-def test_length_fails_outside_a_git_repo(tmp_path: Path) -> None:
+@pytest.mark.parametrize("target", HOOK_TARGETS)
+def test_a_hook_target_fails_outside_a_git_repo(tmp_path: Path, target: str) -> None:
     plain = tmp_path / "plain"
     plain.mkdir()
     (plain / "Makefile").write_text(MAKEFILE.read_text())
 
     result = run_make(
         plain,
-        "length",
+        target,
         f"PRE_COMMIT={stub_pre_commit(tmp_path)}",
         env={"GIT_CEILING_DIRECTORIES": str(tmp_path)},
     )
@@ -97,10 +121,11 @@ def test_length_fails_outside_a_git_repo(tmp_path: Path) -> None:
     assert not (tmp_path / "stub-pre-commit.log").exists()
 
 
-def test_length_fails_when_pre_commit_fails(tmp_path: Path) -> None:
+@pytest.mark.parametrize("target", HOOK_TARGETS)
+def test_a_hook_target_fails_when_pre_commit_fails(tmp_path: Path, target: str) -> None:
     repo = make_project(tmp_path)
 
-    result = run_make(repo, "length", "PRE_COMMIT=false")
+    result = run_make(repo, target, "PRE_COMMIT=false")
 
     assert result.returncode != 0
 

@@ -168,3 +168,67 @@ def test_the_docker_context_leaves_out_the_environment_and_caches(
     lines = (target / ".dockerignore").read_text().splitlines()
 
     assert {".git", ".venv"} <= set(lines)
+
+
+MARKDOWNLINT_REPO = "https://github.com/DavidAnson/markdownlint-cli2"
+# Third-party files are not ours to fix. The length hook leaves the same folders alone.
+VENDORED = r"(^|/)(_?vendor|third_party|node_modules)/"
+
+
+def hooks_by_id(target: Path) -> dict[str, dict[str, Any]]:
+    config = yaml.safe_load((target / ".pre-commit-config.yaml").read_text())
+    return {hook["id"]: hook for repo in config["repos"] for hook in repo["hooks"]}
+
+
+@pytest.mark.parametrize("name", LANGUAGE_SETS)
+def test_markdownlint_enables_only_rule_md034(
+    tmp_path: Path, released: FixtureTemplate, name: str
+) -> None:
+    target = rendered_repo(tmp_path, released, LANGUAGE_SETS[name])
+
+    config = yaml.safe_load((target / ".markdownlint-cli2.yaml").read_text())
+
+    assert config == {"config": {"default": False, "MD034": True}}
+
+
+@pytest.mark.parametrize("name", LANGUAGE_SETS)
+def test_the_markdownlint_hook_is_pinned_and_checks_markdown_files_at_the_commit_stage(
+    tmp_path: Path, released: FixtureTemplate, name: str
+) -> None:
+    target = rendered_repo(tmp_path, released, LANGUAGE_SETS[name])
+    raw = (target / ".pre-commit-config.yaml").read_text()
+    repos = [r for r in yaml.safe_load(raw)["repos"] if r["repo"] == MARKDOWNLINT_REPO]
+
+    (repo,) = repos
+    (hook,) = repo["hooks"]
+
+    # The rev is a full commit, with the tag in a comment, because a tag can move (ADR 0008).
+    assert re.fullmatch(r"[0-9a-f]{40}", repo["rev"])
+    assert re.search(rf"rev: {repo['rev']} +# frozen: v\d+\.\d+\.\d+", raw)
+    assert hook["id"] == "markdownlint-cli2"
+    assert hook["alias"] == "markdownlint"  # so that `make markdownlint` runs this hook
+    assert hook["stages"] == ["pre-commit"]
+    assert hook["files"] == r"\.md$"
+    assert hook["exclude"] == VENDORED
+    # A pinned Node. markdownlint-cli2 needs 22 or later.
+    assert re.fullmatch(r"(2[2-9]|[3-9]\d)\.\d+\.\d+", hook["language_version"])
+
+
+@pytest.mark.parametrize("name", LANGUAGE_SETS)
+def test_the_links_hook_runs_the_pinned_lychee_script_offline_on_markdown_files(
+    tmp_path: Path, released: FixtureTemplate, name: str
+) -> None:
+    target = rendered_repo(tmp_path, released, LANGUAGE_SETS[name])
+
+    hook = hooks_by_id(target)["links"]
+
+    assert hook["language"] == "unsupported"
+    assert hook["entry"] == "sh scripts/lychee"
+    # --offline: no external link can fail the check. --root-dir: GitHub resolves /docs/a.md
+    # from the root of the repo, so lychee must too.
+    assert hook["args"] == ["--offline", "--no-progress", "--root-dir", "."]
+    assert hook["files"] == r"\.md$"
+    assert hook["exclude"] == VENDORED
+    assert hook["require_serial"] is True
+    assert hook["stages"] == ["pre-commit"]
+    assert hook.get("pass_filenames", True) is True

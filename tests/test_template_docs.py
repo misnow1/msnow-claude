@@ -98,6 +98,32 @@ def test_contributing_states_the_limits_of_the_checks(rendered: Rendered) -> Non
     assert "code lines" not in complexity_line
 
 
+def test_the_writing_section_has_the_enforced_rules_for_urls_and_relative_links(
+    rendered: Rendered,
+) -> None:
+    writing = section(rendered.text("CONTRIBUTING.md"), "Writing")
+    items = [line for line in writing.splitlines() if line.startswith("- ")]
+
+    (url_rule,) = [line for line in items if "bare URL" in line]
+    (link_rule,) = [line for line in items if "relative link" in line]
+
+    # CI runs markdownlint (MD034) and lychee, so each rule says that it is enforced.
+    assert "**(enforced)**" in url_rule
+    assert "**(enforced)**" in link_rule
+
+
+def test_contributing_says_that_the_checks_also_read_untracked_files_in_each_repo(
+    rendered: Rendered,
+) -> None:
+    text = rendered.text("CONTRIBUTING.md")
+
+    (rule,) = [line for line in text.splitlines() if "untracked files" in line]
+
+    # The docs checks run in each repo, so the rule is not only for the length check.
+    assert rule.startswith("- `make check`")
+    assert ".gitignore" in rule
+
+
 def test_contributing_names_the_python_test_only_for_python(rendered: Rendered) -> None:
     text = rendered.text("CONTRIBUTING.md")
 

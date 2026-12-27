@@ -1,4 +1,5 @@
 {% set types = ["python", "pyi"] if "python" in languages else [] -%}
+{% set vendored = "(^|/)(_?vendor|third_party|node_modules)/" -%}
 minimum_pre_commit_version: "4.4.0"
 default_install_hook_types: [pre-commit, commit-msg]
 repos:
@@ -13,13 +14,22 @@ repos:
         additional_dependencies: ["github.com/boyter/scc/v4@v4.1.0"]
         entry: sh scripts/check-file-length
         args: ["--limit", "500"]
-        exclude: '(^|/)(_?vendor|third_party|node_modules)/'
+        exclude: '{{ vendored }}'
         types_or: [{{ types | join(", ") }}]
 {%- else %}
         language: unsupported
         entry: "true"
         files: '^$'
 {%- endif %}
+      - id: links
+        name: links
+        stages: [pre-commit]
+        language: unsupported
+        entry: sh scripts/lychee
+        args: ["--offline", "--no-progress", "--root-dir", "."]
+        files: '\.md$'
+        exclude: '{{ vendored }}'
+        require_serial: true
 {%- if "python" in languages %}
       - id: python-lint
         name: python lint
@@ -36,3 +46,12 @@ repos:
         pass_filenames: false
         types_or: [python, pyi]
 {%- endif %}
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3  # frozen: v0.25.0
+    hooks:
+      - id: markdownlint-cli2
+        alias: markdownlint
+        language_version: 24.24.0
+        files: '\.md$'
+        exclude: '{{ vendored }}'
+        stages: [pre-commit]

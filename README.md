@@ -24,6 +24,8 @@ The Python tools come from the dev group of the project: `ruff`, `mypy`, `pytest
 
 Old files that are above the limit go in `.file-length-exempt`. The list can only shrink. The check fails for a listed file that now passes or is gone. CI fails a pull request that adds a line. `make exempt-shrinks BASE=<commit>` runs that comparison. The same script, `scripts/check-exempt-shrinks`, can serve other exempt lists.
 
+Each repo also gets two docs checks. `make markdownlint` runs markdownlint-cli2 with only rule MD034, which bans a bare URL. `.markdownlint-cli2.yaml` holds that setting. `make links` runs lychee offline, so it checks relative links and files and no other site. `scripts/lychee` downloads a pinned lychee binary and checks its sha256. Both targets are part of `make check` and have a job in `shared.yml`. `docs/adr/0011-docs-checks-and-the-title-check.md` explains the choices.
+
 The template also writes these files for each repo:
 
 - `CONTRIBUTING.md`, with the rules for people and agents. It has the sections Workflow, Agent limits, GitHub settings, Definition of done, Review, Writing, Tests, Repeatable changes, and Modules and limits.

@@ -87,6 +87,8 @@ Write docs, comments, commits, pull requests and issues in Simplified Technical 
 - Put one idea in each sentence. Use the active voice.
 - Use one word for one thing. Use the terms of this project.
 - Do not use contractions, semicolons or dashes between clauses.
+- Do not write a bare URL. Use a link, angle brackets or code **(enforced)**.
+- Each relative link points to a file that exists **(enforced)**.
 
 Run the STE linter of the skill on each changed Markdown file: `python3 <skill directory>/scripts/ste-lint.py FILE`. The skill shows its directory when it loads. Fix each hard finding. Advisory findings do not block.
 
@@ -116,9 +118,9 @@ A repeatable change gives the same result on each run, and someone else can run 
 - Give each module one job that you can state in a sentence.
 - Keep the public interface small. Keep decisions apart from disk, network and terminal work.
 - Delete replaced code, flags and config in the same pull request.
+- `make check` also checks untracked files that git does not ignore, so add build output to `.gitignore`.
 {%- if languages %}
 - A source file has at most 500 code lines. Blank lines and comments do not count **(enforced)**.
-- `make length` also checks untracked files that git does not ignore, so add build output to `.gitignore`.
 - Old files over the limit go in `.file-length-exempt`. The list can only shrink **(enforced)**.
 {%- endif %}
 {%- if "python" in languages %}

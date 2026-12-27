@@ -232,6 +232,25 @@ def test_the_file_length_job_fetches_the_history_and_checks_that_the_exempt_list
     }
 
 
+@pytest.mark.parametrize("job", ["markdownlint", "links"])
+def test_a_docs_job_runs_its_make_target_with_a_pinned_uv_and_no_stored_credentials(
+    job: str,
+) -> None:
+    text = (REPO_ROOT / "template" / ".github" / "workflows" / "shared.yml").read_text()
+
+    definition = yaml.safe_load(text)["jobs"][job]
+
+    assert definition["name"] == job  # the name of the job is the name of the required check
+    assert isinstance(definition["timeout-minutes"], int)
+    steps = definition["steps"]
+    assert {"run": f"make {job}"} in steps
+    (checkout,) = [s for s in steps if s.get("uses", "").startswith("actions/checkout@")]
+    assert checkout["with"]["persist-credentials"] is False
+    (setup,) = [s for s in steps if "setup-uv" in s.get("uses", "")]
+    assert set(setup["with"]) == {"version", "enable-cache"}
+    assert setup["with"]["enable-cache"] is False
+
+
 PYTHON_JOBS = ["python-audit", "python-lint", "python-test", "python-typecheck"]
 
 
