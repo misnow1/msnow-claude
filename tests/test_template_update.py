@@ -14,6 +14,7 @@ COMMON_FILES = {
     ".file-length-exempt",
     ".github/dependabot.yml",
     ".github/workflows/shared.yml",
+    ".markdownlint-cli2.yaml",
     ".pre-commit-config.yaml",
     "AGENTS.md",
     "CLAUDE.md",
@@ -26,6 +27,7 @@ COMMON_FILES = {
     "scripts/check-file-length",
     "scripts/dependabot-patch-only",
     "scripts/github-settings",
+    "scripts/lychee",
 }
 AUTOMERGE_FILES = {
     "native": {".github/workflows/dependabot-auto-merge.yml"},

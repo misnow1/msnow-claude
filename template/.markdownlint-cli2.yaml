@@ -1,0 +1,5 @@
+# markdownlint-cli2 checks one rule: MD034, no bare URL. Write a URL as a link, or put it in
+# angle brackets or in code. The other rules stay off, so an old doc has few things to fix.
+config:
+  default: false
+  MD034: true

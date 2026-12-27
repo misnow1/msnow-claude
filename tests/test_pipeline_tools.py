@@ -1,8 +1,8 @@
-"""The real tools: make, uvx pre-commit, Go, scc, uv, Ruff and mypy.
+"""The real tools: make, pre-commit, Go, scc, Node, markdownlint-cli2, lychee, uv, Ruff and mypy.
 
-These tests carry the `network` marker. The first run downloads pre-commit, Go and scc into the
-default uv and pre-commit caches of the user. A Python project also downloads its dev group from
-PyPI. Later runs reuse the caches.
+These tests carry the `network` marker. The first run downloads pre-commit, Go, scc, Node,
+markdownlint-cli2 and lychee into the default uv and pre-commit caches of the user. A Python
+project also downloads its dev group from PyPI. Later runs reuse the caches.
 """
 
 import os

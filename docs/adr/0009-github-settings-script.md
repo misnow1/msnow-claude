@@ -53,3 +53,5 @@ Two cases need the answer `sweep`:
 - The script owns the ruleset `default-branch`. A run replaces its rules, so a rule that a user adds there is lost. A user puts own rules in a ruleset with another name.
 - The script does not remove a setting that a later version of the template drops. It also does not remove a label or a check that the user added.
 - The script runs only on a repo where the user is an admin, and only when the user runs it. An agent needs the user to approve each change to GitHub settings (ADR 0008).
+
+Changed by ADR 0011 on 2026-12-26: the ruleset also requires `markdownlint` and `links`. Both are jobs of the shared workflow.

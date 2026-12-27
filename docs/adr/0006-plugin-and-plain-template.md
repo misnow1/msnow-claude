@@ -42,3 +42,5 @@ ADR 0001 asked each target repo to hold its own copy of the skills. That rule ca
 Changed by ADR 0008 on 2026-12-26: the project settings enable the plugin, but they do not install it. Each user installs it once for each clone, after they accept the folder trust dialog.
 
 Changed by ADR 0009 on 2026-12-26: the ruleset requires the checks of the shared workflow and of each language workflow, except `python-audit`. The script needs `--repo` or `GH_REPO`.
+
+Changed by ADR 0011 on 2026-12-26: the checks `markdownlint` and `links` have no exempt list. The fix for an old doc is cheap, so the list would cost more than it saves.
