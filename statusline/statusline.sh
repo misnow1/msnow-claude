@@ -110,10 +110,11 @@ if [ -n "$used" ]; then
   # forget with all fds detached, so a slow or missing herdr socket can never
   # stall the status line. At most one send per pane is in flight: the
   # .sending directory is the lock (mkdir is atomic), and a lock older than
-  # SEND_LIMIT + 5 s, or dated in the future, is stale. A watchdog stops a
-  # send after SEND_LIMIT seconds (TERM, then KILL). The cache is written only
-  # after herdr succeeds, in a private directory: never a shared /tmp, never
-  # through a symlink, always mode 700.
+  # SEND_LIMIT + 5 s, or dated more than 2 s in the future, is stale. A lock
+  # with no time yet is as old as the first render that sees it. A watchdog
+  # stops a send after SEND_LIMIT seconds (TERM, then KILL). The cache is
+  # written only after herdr succeeds, in a private directory: never a shared
+  # /tmp, never through a symlink, always mode 700.
   if [ "${HERDR_ENV:-}" = 1 ] && [ -n "${HERDR_PANE_ID:-}" ] && command -v herdr >/dev/null 2>&1; then
     base="$HOME/.cache"
     if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] &&
@@ -140,9 +141,17 @@ if [ -n "$used" ]; then
         else
           l_ts=""
           { read -r l_ts <"$lock/ts"; } 2>/dev/null
-          case $l_ts in '' | *[!0-9]*) l_ts=0 ;; esac
+          if [ -z "$l_ts" ]; then
+            # The render that made the lock has not written its time yet, or it stopped before it
+            # did. Count from now, and write the time, so the lock goes stale after the limit. If
+            # the write fails, the lock is not a directory that we can use, so it is stale.
+            if { printf '%s\n' "$now" >"$lock/ts"; } 2>/dev/null; then l_ts=$now; else l_ts=0; fi
+          fi
+          case $l_ts in *[!0-9]*) l_ts=0 ;; esac
           age=$(( now - l_ts ))
-          if [ "$age" -lt 0 ] || [ "$age" -ge $(( SEND_LIMIT + 5 )) ]; then
+          # Renders read the clock at slightly different times, so a lock can be 1 s ahead of a
+          # render that read the clock first. Only a lock further ahead than that is stale.
+          if [ "$age" -lt -2 ] || [ "$age" -ge $(( SEND_LIMIT + 5 )) ]; then
             rm -rf "$lock" && mkdir "$lock" 2>/dev/null && locked=1
           fi
         fi
