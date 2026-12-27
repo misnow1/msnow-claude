@@ -55,3 +55,5 @@ Two cases need the answer `sweep`:
 - The script runs only on a repo where the user is an admin, and only when the user runs it. An agent needs the user to approve each change to GitHub settings (ADR 0008).
 
 Changed by ADR 0011 on 2026-12-26: the ruleset also requires `markdownlint` and `links`. Both are jobs of the shared workflow.
+
+Changed by ticket #55 on 2026-12-27: the ruleset requires `file-length` only for a repo with a language. The workflow `File length` holds that job. The comment of the script, the "GitHub settings" section of `CONTRIBUTING.md` and `_message_after_update` now say to run the script after an update that changes `REQUIRED_CHECKS`. They also say to run it from the update branch before the merge. A removed check that the ruleset still requires blocks the merge for anyone who cannot bypass the ruleset. If the update closes without a merge, the user runs the script again from the default branch.

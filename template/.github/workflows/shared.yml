@@ -9,26 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  file-length:
-    name: file-length
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # The exempt list is compared with the base commit, so the clone needs the history.
-          fetch-depth: 0
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          version: "0.14.0"
-          enable-cache: false
-      - run: make length
-      # A pull request has a base commit. A push has the commit before it, or zeros for a new branch.
-      - run: make exempt-shrinks
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-
   markdownlint:
     name: markdownlint
     runs-on: ubuntu-latest

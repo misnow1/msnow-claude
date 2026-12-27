@@ -28,5 +28,8 @@ automerge:
     sweep uses a polling workflow, for a private repo whose plan has no rulesets.
 
 _message_after_update: |
-  If you changed the languages, run `sh scripts/github-settings --repo OWNER/NAME` again.
-  The ruleset then requires the right checks.
+  If this update changes `REQUIRED_CHECKS` in `scripts/github-settings`, run
+  `sh scripts/github-settings --repo OWNER/NAME` from the update branch before the merge.
+  The ruleset then requires the right checks. A removed check that the ruleset still requires
+  blocks the merge of the update for anyone who cannot bypass the ruleset.
+  If you close the update without a merge, run the script again from the default branch.

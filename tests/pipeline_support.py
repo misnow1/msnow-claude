@@ -30,6 +30,8 @@ PYTHON_FILES = {
     "mypy.ini",
     "ruff.toml",
 }
+# The files that the template writes for any language, and not for a repo with no language.
+ANY_LANGUAGE_FILES = {".github/workflows/file-length.yml"}
 LANGUAGE_SETS = {"none": [], "python": ["python"]}
 
 
@@ -44,7 +46,7 @@ def rendered_repo(
 
 # The checks that the ruleset requires, for each set of languages.
 REQUIRED_CHECKS = {
-    "none": ["file-length", "markdownlint", "links"],
+    "none": ["markdownlint", "links"],
     "python": [
         "file-length",
         "markdownlint",

@@ -72,3 +72,5 @@ We ran the template on two scratch repos, one public with the answer `native` an
 - **Free plan.** On the private repo, the settings script skipped the ruleset, secret scanning and `allow_auto_merge`, as designed. The answer `native` there exits 1 and names `sweep`.
 
 Changed by ADR 0011 on 2026-12-26: the pre-commit config now has a hook from a remote repo, `markdownlint-cli2`. So the `pre-commit` ecosystem finds it, and a patch update of it merges with no review. The hook runs on developer machines through `make check`.
+
+Changed by ticket #55 on 2026-12-27: the sweep also runs after the workflow `File length`. The `workflows:` list names a workflow that a repo may not have, as it already does for `Python checks`. A trigger on a workflow that does not exist never fires.

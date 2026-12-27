@@ -13,12 +13,14 @@
 # A second run changes nothing. With --dry-run the script prints each call and runs no gh command.
 # A 403 or a 422 on a setting that the GitHub plan does not allow is reported and skipped.
 #
-# Run it again after a change to the languages, because the ruleset names the required checks.
+# Run it again after an update that changes REQUIRED_CHECKS, because the ruleset names those checks.
+# Run it from the update branch before the merge, so the ruleset never waits for a check that no
+# workflow reports.
 # The automerge answer {{ automerge }} comes from the Copier answers of the repo.
 
 AUTOMERGE={{ automerge }}
 # The checks that the ruleset requires. Each one is the name of a job in .github/workflows.
-REQUIRED_CHECKS="file-length markdownlint links{% if "python" in languages %} python-lint python-typecheck python-test{% endif %}"
+REQUIRED_CHECKS="{% if languages %}file-length {% endif %}markdownlint links{% if "python" in languages %} python-lint python-typecheck python-test{% endif %}"
 LABELS="needs-triage needs-info ready-for-agent ready-for-human wontfix"
 # The ID of GitHub Actions. Only that app can post a required check.
 ACTIONS_APP_ID=15368
