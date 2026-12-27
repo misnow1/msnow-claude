@@ -208,18 +208,26 @@ def test_the_generated_workflows_follow_the_rules_for_the_required_checks(
     assert jobs - NOT_REQUIRED == set(required)
 
 
-def test_the_file_length_job_calls_the_shared_make_target() -> None:
-    text = (REPO_ROOT / "template" / ".github" / "workflows" / "shared.yml").read_text()
+WORKFLOWS = REPO_ROOT / "template" / ".github" / "workflows"
+# Copier writes this file only when the repo has a language.
+FILE_LENGTH = WORKFLOWS / "{% if languages %}file-length.yml{% endif %}"
 
-    steps = yaml.safe_load(text)["jobs"]["file-length"]["steps"]
+
+def test_the_file_length_job_is_not_in_the_shared_workflow() -> None:
+    jobs = yaml.safe_load((WORKFLOWS / "shared.yml").read_text())["jobs"]
+
+    assert "file-length" not in jobs
+    assert yaml.safe_load(FILE_LENGTH.read_text())["name"] == "File length"
+
+
+def test_the_file_length_job_calls_the_shared_make_target() -> None:
+    steps = yaml.safe_load(FILE_LENGTH.read_text())["jobs"]["file-length"]["steps"]
 
     assert {"run": "make length"} in steps
 
 
 def test_the_file_length_job_fetches_the_history_and_checks_that_the_exempt_list_shrinks() -> None:
-    text = (REPO_ROOT / "template" / ".github" / "workflows" / "shared.yml").read_text()
-
-    steps = yaml.safe_load(text)["jobs"]["file-length"]["steps"]
+    steps = yaml.safe_load(FILE_LENGTH.read_text())["jobs"]["file-length"]["steps"]
 
     checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
     assert checkout["with"]["fetch-depth"] == 0

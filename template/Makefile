@@ -30,7 +30,8 @@ length markdownlint links:
 	xargs -0 $(PRE_COMMIT) run $@ --files <"$$list"
 
 # `make exempt-shrinks BASE=<commit>` fails when the change adds a line to .file-length-exempt. CI
-# runs it, and `check` does not, because only CI has a base commit. The recipe reads BASE from the
+# runs it in a repo with a language (file-length.yml), and `check` does not, because only CI has a
+# base commit. The recipe reads BASE from the
 # environment of the shell, so a value with quotes is never shell text. Make passes a BASE from its
 # command line to the recipe in the same way.
 exempt-shrinks:

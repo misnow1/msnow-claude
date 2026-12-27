@@ -2,7 +2,7 @@
 # Lines that start with # and blank lines do not count.
 #
 # - The list can only shrink. When you fix a file, remove its line. Never add a line.
-# - CI fails a pull request that adds a line.
+# - In a repo with a language, CI fails a pull request that adds a line.
 # - The check fails for a listed file that now passes, and for a listed file that is gone.
 # - List only files that the length check covers. A file of another type never fails.
 # - A pull request can create this list when the base branch has none.

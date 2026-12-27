@@ -70,8 +70,12 @@ def test_workflow_and_agent_limits_hold_the_rules_of_the_ticket(rendered: Render
 def test_contributing_tells_how_to_run_the_settings_script(rendered: Rendered) -> None:
     text = section(rendered.text("CONTRIBUTING.md"), "GitHub settings")
 
-    for phrase in ["sh scripts/github-settings", "--dry-run", "--repo", "languages", "the user"]:
+    for phrase in ["sh scripts/github-settings", "--dry-run", "--repo", "the user"]:
         assert phrase in text
+    # An update can change the required checks with no change to the languages.
+    assert "changes `REQUIRED_CHECKS`" in text
+    assert "from the update branch before the merge" in text
+    assert "without a merge" in text
 
 
 def test_contributing_states_the_limits_of_the_checks(rendered: Rendered) -> None:
