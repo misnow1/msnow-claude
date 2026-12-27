@@ -46,7 +46,9 @@ Each finding has one severity:
 2. Run a second round only when the first round found a major.
 3. A major that you did not fix stays open, even when you give a reason. When a major stays open, stop and ask the user.
 4. When a fix would change a plan that the user approved, stop and ask the user.
-5. For a plan, start to implement only after the user decides. For a diff, open the pull request only after the user decides.
+5. For a plan, start to implement only after the user decides. For a diff, read the Agent limits of `CONTRIBUTING.md`.
+   - If the limits let an agent open a pull request without asking, ask the user in two cases only. These are a major that stays open (item 3) and a fix that would change an approved plan (item 4). In each other case, open the pull request. If one is open already, push to it.
+   - If the repo has no such limits, open the pull request only after the user decides.
 
 ## 5. Write the result under Evidence
 
