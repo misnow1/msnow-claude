@@ -344,6 +344,43 @@ def test_a_send_marker_from_the_future_does_not_block_sends(
     poll(lambda: len(calls_of(calls)) == 1)
 
 
+@pytest.mark.parametrize("ts", [None, ""], ids=["no ts file", "empty ts file"])
+def test_a_send_marker_that_has_no_time_yet_is_not_stale(
+    tmp_path: Path, herdr_bash: str, herdr_home: Path, ts: str | None
+) -> None:
+    # The render that wins the lock makes the marker first and writes the time a moment later. A
+    # second render that comes between the two steps must not take the lock.
+    bin_dir, calls = fake_herdr(tmp_path)
+    marker = herdr_home / f"{PANE_CACHE}.sending"
+    marker.mkdir(parents=True)
+    if ts is not None:
+        (marker / "ts").write_text(ts)
+
+    render_in_herdr(tmp_path, herdr_bash, bin_dir, 42)
+    time.sleep(0.5)
+
+    assert calls_of(calls) == []
+
+
+def test_a_send_marker_that_never_gets_a_time_is_stale_after_the_limit(
+    tmp_path: Path, herdr_bash: str, herdr_home: Path
+) -> None:
+    # A render that stops between the two steps leaves a marker with no time. The pane must not
+    # wait for it for ever.
+    bin_dir, calls = fake_herdr(tmp_path)
+    marker = herdr_home / f"{PANE_CACHE}.sending"
+    marker.mkdir(parents=True)
+    render_in_herdr(tmp_path, herdr_bash, bin_dir, 42)
+    time.sleep(0.3)
+    assert calls_of(calls) == []
+
+    # The first render gave the marker a time. Make it older than the limit and render again.
+    (marker / "ts").write_text(f"{int(time.time()) - 100}\n")
+    render_in_herdr(tmp_path, herdr_bash, bin_dir, 42)
+
+    poll(lambda: len(calls_of(calls)) == 1)
+
+
 def test_a_failed_herdr_call_is_sent_again(
     tmp_path: Path, herdr_bash: str, herdr_home: Path
 ) -> None:
