@@ -2,6 +2,14 @@
 
 These rules apply to people and agents. CI fails a pull request that breaks a rule marked **(enforced)**. Review checks the rest.
 
+Install these tools before you start:
+
+- `git`, `make`, `uv` and `curl`.
+- `gh`, for `scripts/github-settings`.
+{%- if "python" in languages %}
+- Docker, for `make python-test`.
+{%- endif %}
+
 The settings in `.claude/settings.json` enable two Claude Code plugins. A plugin does not load until you install it on your machine. Install both once for each clone:
 
 1. Start Claude Code in the repo, and accept the folder trust dialog. Wait until the session finishes loading. Claude Code then adds the two marketplaces in the background.
@@ -55,6 +63,40 @@ When the user is not there, the agent does not take the action. It says in the p
 
 The workflow `automerge.yml` merges Dependabot pull requests with a secret that you create by hand: `PR_UPDATE_TOKEN`. Create a fine-grained token for this repo only. Give it write access to contents and to pull requests. Set an expiry date. Save the token as a repo secret with the name `PR_UPDATE_TOKEN`. The workflow fails when the secret is empty.
 {%- endif %}
+
+## Update from the template
+
+Commit your changes first, because Copier stops when the repo has uncommitted changes. Then run this command:
+
+```text
+uvx copier update --vcs-ref HEAD --defaults
+```
+
+Use `--vcs-ref HEAD` until the template has a version tag that is newer than your last update. Without it, Copier stops with a downgrade error. Review the result, and commit it in a pull request.
+
+## Add a language
+
+Use these steps to add Python to a repo. The checks of a new language are not required until you run `scripts/github-settings` again.
+
+1. Create a branch for the update.
+2. Write a `pyproject.toml` with a dev group that holds `ruff`, `mypy`, `pytest` and `pytest-cov`. Set `requires-python` to the Python version of the test image:
+
+   ```toml
+   [project]
+   name = "NAME"
+   version = "0.0.0"
+   requires-python = ">=3.13"
+
+   [dependency-groups]
+   dev = ["ruff", "mypy", "pytest", "pytest-cov"]
+   ```
+
+3. Add at least one test. pytest fails when it finds no test, and `python-test` is a required check.
+4. Run `uv lock`.
+5. Commit.
+6. Run `uvx copier update --vcs-ref HEAD --defaults --data 'languages=["python"]'`.
+7. Run `make check`. CI runs `python-test`, because `make check` does not.
+8. Before the merge, run `sh scripts/github-settings --dry-run --repo OWNER/NAME` from the update branch. Then run it without `--dry-run`. A change to GitHub settings needs the user. If you close the pull request without a merge, run the script again from the default branch.
 
 ## Definition of done
 

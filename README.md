@@ -28,7 +28,7 @@ Each repo also gets two docs checks. `make markdownlint` runs markdownlint-cli2 
 
 The template also writes these files for each repo:
 
-- `CONTRIBUTING.md`, with the rules for people and agents. It has the sections Workflow, Agent limits, GitHub settings, Definition of done, Review, Writing, Tests, Repeatable changes, and Modules and limits.
+- `CONTRIBUTING.md`, with the rules for people and agents. It starts with the tools to install. It has the sections Workflow, Agent limits and GitHub settings. It also has the sections Update from the template, Add a language, Definition of done, Review, Writing, Tests, Repeatable changes, and Modules and limits.
 - A short `AGENTS.md`, and a `CLAUDE.md` that imports it with `@AGENTS.md`.
 - `docs/agents/issue-tracker.md`, `triage-labels.md` and `domain.md`.
 - `scripts/github-settings`. It sets the merge method, the labels, the security settings and a ruleset for the default branch through `gh api`. Run it with `sh scripts/github-settings --dry-run --repo OWNER/NAME`, and then without `--dry-run`. A second run changes nothing. A feature that the GitHub plan does not allow is reported and skipped. The Copier question `automerge` takes `native` or `sweep`. With `native`, a plan with no rulesets makes the script exit. `docs/adr/0009-github-settings-script.md` explains the script.
