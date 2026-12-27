@@ -14,6 +14,8 @@ SECTIONS = [
     "Workflow",
     "Agent limits",
     "GitHub settings",
+    "Update from the template",
+    "Add a language",
     "Definition of done",
     "Review",
     "Writing",
@@ -72,6 +74,39 @@ def test_contributing_tells_how_to_run_the_settings_script(rendered: Rendered) -
 
     for phrase in ["sh scripts/github-settings", "--dry-run", "--repo", "languages", "the user"]:
         assert phrase in text
+
+
+def test_contributing_lists_the_prerequisites_before_the_first_section(rendered: Rendered) -> None:
+    intro = rendered.text("CONTRIBUTING.md").split("\n## ", 1)[0]
+
+    for tool in ["`git`", "`make`", "`uv`", "`curl`", "`gh`"]:
+        assert tool in intro
+    assert ("Docker" in intro) == ("python" in rendered.languages)
+
+
+def test_contributing_gives_the_update_command_and_the_downgrade_note(rendered: Rendered) -> None:
+    text = section(rendered.text("CONTRIBUTING.md"), "Update from the template")
+
+    assert "uvx copier update --vcs-ref HEAD --defaults" in text
+    # A plain update fails with a downgrade error until the template has a newer version tag.
+    assert "downgrade" in text
+    assert text.index("Commit") < text.index("uvx copier update")
+
+
+def test_contributing_gives_the_steps_to_add_python_in_order(rendered: Rendered) -> None:
+    text = section(rendered.text("CONTRIBUTING.md"), "Add a language")
+
+    steps = ["Create a branch", "pyproject.toml", "pytest-cov", "requires-python"]
+    steps += ["Add at least one test", "uv lock", "Commit", "copier update", "make check"]
+    steps += ["sh scripts/github-settings --dry-run --repo OWNER/NAME"]
+    positions = [text.index(step) for step in steps]
+    assert positions == sorted(positions)
+    assert 'languages=["python"]' in text
+    assert 'requires-python = ">=3.13"' in text
+    assert "from the update branch" in text
+    # The script runs before the merge. A closed pull request must not leave the ruleset ahead.
+    assert "without a merge" in text
+    assert "needs the user" in text
 
 
 def test_contributing_states_the_limits_of_the_checks(rendered: Rendered) -> None:
