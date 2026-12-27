@@ -49,9 +49,11 @@ REQUIRED_CHECKS = {
 }
 
 
-# The jobs that the ruleset leaves out on purpose, and why. python-audit can fail with no change in
-# the pull request, so it would block each merge (ADR 0009).
-NOT_REQUIRED = {"python-audit"}
+# The jobs that the ruleset leaves out on purpose, and why.
+# - python-audit can fail with no change in the pull request. It would block each merge (ADR 0009).
+# - guard, auto-merge and sweep run on Dependabot pull requests only. Other pull requests get no
+#   check from them.
+NOT_REQUIRED = {"python-audit", "guard", "auto-merge", "sweep"}
 
 
 def required_checks(target: Path) -> list[str]:

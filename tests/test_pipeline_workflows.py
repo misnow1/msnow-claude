@@ -182,11 +182,12 @@ def test_an_unpinned_action_in_a_job_that_is_not_required_is_reported() -> None:
     assert problems == ["action not pinned to a full SHA: actions/checkout@v7"]
 
 
+@pytest.mark.parametrize("automerge", ["native", "sweep"])
 @pytest.mark.parametrize("name", LANGUAGE_SETS)
 def test_the_generated_workflows_follow_the_rules_for_the_required_checks(
-    tmp_path: Path, released: FixtureTemplate, name: str
+    tmp_path: Path, released: FixtureTemplate, name: str, automerge: str
 ) -> None:
-    target = rendered_repo(tmp_path, released, LANGUAGE_SETS[name])
+    target = rendered_repo(tmp_path, released, LANGUAGE_SETS[name], automerge)
 
     files = {
         path.name: path.read_text()

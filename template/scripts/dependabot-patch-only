@@ -1,0 +1,76 @@
+#!/bin/sh
+# Decide whether a Dependabot pull request may merge without a person.
+#
+# Usage: dependabot-patch-only types|commits
+#
+# The input comes on standard input. The exit code is 0 to merge, 1 to hold and 2 for a usage error.
+# The rule is the same in both modes: there is at least one update, and each update is a patch.
+# An update with no type is held. Docker tag bumps and digest refreshes have no type.
+#
+# - types: one update type on each line, for example version-update:semver-patch.
+# - commits: the commit messages of the pull request. Each message ends with the character 0x1e.
+#   A message that has no updated-dependencies entry counts as an update with no type, so a commit
+#   of a person holds the pull request.
+
+PATCH=version-update:semver-patch
+
+usage() {
+    echo "usage: dependabot-patch-only types|commits (the input comes on standard input)" >&2
+    exit 2
+}
+
+[ $# -eq 1 ] || usage
+
+# Read update types from standard input. A last line with no newline still counts.
+check_types() {
+    count=0
+    held=0
+    while IFS= read -r line || [ -n "$line" ]; do
+        count=$((count + 1))
+        if [ "$line" != "$PATCH" ]; then
+            held=1
+            printf 'held: update type %s\n' "${line:-(blank)}"
+        fi
+    done
+    if [ "$count" -eq 0 ]; then
+        echo "held: no update found"
+        return 1
+    fi
+    [ "$held" -eq 0 ] || return 1
+    echo "merge: each of $count update(s) is a patch"
+}
+
+# Print one update type for each dependency in each message, or "none" when there is no type.
+types_of_commits() {
+    awk '
+        BEGIN { RS = "\036" }
+        { record[NR] = $0 }
+        END {
+            last = NR
+            if (last > 0 && record[last] ~ /^[[:space:]]*$/) last--
+            for (i = 1; i <= last; i++) {
+                entries = 0
+                kind = ""
+                lines = split(record[i], line, "\n")
+                for (j = 1; j <= lines; j++) {
+                    if (line[j] ~ /^- dependency-name:/) {
+                        if (entries > 0) print (kind == "" ? "none" : kind)
+                        entries++
+                        kind = ""
+                    } else if (line[j] ~ /^[ ]+update-type:/) {
+                        kind = line[j]
+                        sub(/^[ ]+update-type:[ ]*/, "", kind)
+                    }
+                }
+                if (entries == 0) print "none"
+                else print (kind == "" ? "none" : kind)
+            }
+        }
+    '
+}
+
+case $1 in
+    types) check_types ;;
+    commits) types_of_commits | check_types ;;
+    *) usage ;;
+esac

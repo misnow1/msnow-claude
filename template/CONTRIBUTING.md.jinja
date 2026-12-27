@@ -51,6 +51,10 @@ When the user is not there, the agent does not take the action. It says in the p
 ## GitHub settings
 
 `scripts/github-settings` sets the merge method, the labels, the security settings and the ruleset of the default branch. Run it with `sh scripts/github-settings --dry-run --repo OWNER/NAME` first, and then without `--dry-run`. Run it after the first pull request merges. Run it again after a change to the languages, because the ruleset names the required checks. The script owns the ruleset `default-branch` and replaces its rules on each run. Put your own rules in a ruleset with another name. A change to GitHub settings needs the user.
+{%- if automerge == "sweep" %}
+
+The workflow `automerge.yml` merges Dependabot pull requests with a secret that you create by hand: `PR_UPDATE_TOKEN`. Create a fine-grained token for this repo only. Give it write access to contents and to pull requests. Set an expiry date. Save the token as a repo secret with the name `PR_UPDATE_TOKEN`. The workflow fails when the secret is empty.
+{%- endif %}
 
 ## Definition of done
 
