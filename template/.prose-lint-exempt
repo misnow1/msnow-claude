@@ -1,0 +1,10 @@
+# Old Markdown files that may keep hard findings of the STE linter. One path from the repo root on
+# each line. Lines that start with # and blank lines do not count.
+#
+# - The list can only shrink. When you fix a file, remove its line. Never add a line.
+# - CI fails a pull request that adds a line, in every repo.
+# - The check fails for a listed file that now passes, and for a listed file that is gone.
+# - Advisory findings never fail a file, so do not list a file for them.
+# - Markdown that is not prose, such as a generated file, goes in the `exclude` of the `prose` hook
+#   in .pre-commit-config.yaml. Do not list it here.
+# - A pull request can create this list when the base branch has none.

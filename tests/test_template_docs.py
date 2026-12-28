@@ -151,6 +151,34 @@ def test_the_writing_section_has_the_enforced_rules_for_urls_and_relative_links(
     assert "**(enforced)**" in link_rule
 
 
+def test_the_writing_section_marks_each_rule_that_a_hard_finding_covers(rendered: Rendered) -> None:
+    writing = section(rendered.text("CONTRIBUTING.md"), "Writing")
+    items = [line for line in writing.splitlines() if line.startswith("- ")]
+
+    enforced = [line for line in items if "**(enforced)**" in line]
+    prose = [line for line in items if "**(enforced)**" not in line]
+
+    # The hard rules of the linter are a sentence of more than 25 words, a semicolon and a list item
+    # that ends with a conjunction. The other rules of the section stay with the writer.
+    assert any("25 words or fewer in a sentence" in line for line in enforced)
+    assert any("semicolon" in line for line in enforced)
+    assert any("conjunction" in line for line in enforced)
+    assert any("20 words or fewer" in line for line in prose)
+    assert any("contractions" in line for line in prose)
+
+
+def test_the_writing_section_points_to_the_prose_check_and_its_exempt_list(
+    rendered: Rendered,
+) -> None:
+    writing = section(rendered.text("CONTRIBUTING.md"), "Writing")
+
+    assert "`make prose`" in writing
+    assert "`.prose-lint-exempt`" in writing
+    assert "can only shrink" in writing
+    assert "`exclude`" in writing  # where Markdown that is not prose goes
+    assert "ste-lint.py" not in writing  # nobody has to run the linter by hand
+
+
 def test_contributing_says_that_the_checks_also_read_untracked_files_in_each_repo(
     rendered: Rendered,
 ) -> None:

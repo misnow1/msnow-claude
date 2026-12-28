@@ -16,6 +16,7 @@ COMMON_FILES = {
     ".github/workflows/shared.yml",
     ".markdownlint-cli2.yaml",
     ".pre-commit-config.yaml",
+    ".prose-lint-exempt",
     "AGENTS.md",
     "CLAUDE.md",
     "CONTRIBUTING.md",
@@ -25,9 +26,11 @@ COMMON_FILES = {
     "docs/agents/triage-labels.md",
     "scripts/check-exempt-shrinks",
     "scripts/check-file-length",
+    "scripts/check-prose",
     "scripts/dependabot-patch-only",
     "scripts/github-settings",
     "scripts/lychee",
+    "scripts/ste-lint",
 }
 AUTOMERGE_FILES = {
     "native": {".github/workflows/dependabot-auto-merge.yml"},

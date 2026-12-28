@@ -46,11 +46,12 @@ def rendered_repo(
 
 # The checks that the ruleset requires, for each set of languages.
 REQUIRED_CHECKS = {
-    "none": ["markdownlint", "links"],
+    "none": ["markdownlint", "links", "prose"],
     "python": [
         "file-length",
         "markdownlint",
         "links",
+        "prose",
         "python-lint",
         "python-typecheck",
         "python-test",
@@ -349,6 +350,18 @@ def trigger_problems(name: str, triggers: dict[str, Any]) -> list[str]:
     return problems
 
 
+class UniqueKeyLoader(yaml.SafeLoader):
+    """A SafeLoader that fails on a mapping key given twice. PyYAML keeps the last one, but GitHub
+    rejects the whole workflow."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
+        keys = [key.value for key, _ in node.value if isinstance(key, yaml.ScalarNode)]
+        twice = sorted({key for key in keys if keys.count(key) > 1})
+        if twice:
+            raise yaml.constructor.ConstructorError(None, None, f"key used twice: {twice[0]}")
+        return super().construct_mapping(node, deep)
+
+
 def workflow_problems(files: Mapping[str, str], required: Sequence[str]) -> list[str]:
     """Rules for the workflows of a repo and the check names that its ruleset requires.
 
@@ -365,8 +378,11 @@ def workflow_problems(files: Mapping[str, str], required: Sequence[str]) -> list
     """
     problems = [] if required else ["no required checks"]
     jobs: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] = {}
-    for text in files.values():
-        workflow = yaml.safe_load(text)
+    for file, text in files.items():
+        try:
+            workflow = yaml.load(text, Loader=UniqueKeyLoader)
+        except yaml.constructor.ConstructorError as error:
+            return [f"{file}: {error.problem}"]
         triggers = triggers_of(workflow)
         for job_id, job in workflow["jobs"].items():
             jobs.setdefault(job.get("name", job_id), []).append((job, triggers))

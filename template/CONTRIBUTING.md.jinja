@@ -125,14 +125,19 @@ This repo adds no majors yet. A major is a finding that can cause unauthorized a
 
 Write docs, comments, commits, pull requests and issues in Simplified Technical English. Use `/msnow:unslop`.
 
-- Use 25 words or fewer in a sentence. Use 20 or fewer in an instruction.
+- Use 25 words or fewer in a sentence **(enforced)**.
+- Use 20 words or fewer in an instruction.
+- Do not use a semicolon **(enforced)**.
+- Do not end a list item with a conjunction, such as `and` or `or` **(enforced)**.
 - Put one idea in each sentence. Use the active voice.
 - Use one word for one thing. Use the terms of this project.
-- Do not use contractions, semicolons or dashes between clauses.
+- Do not use contractions or dashes between clauses.
 - Do not write a bare URL. Use a link, angle brackets or code **(enforced)**.
 - Each relative link points to a file that exists **(enforced)**.
 
-Run the STE linter of the skill on each changed Markdown file: `python3 <skill directory>/scripts/ste-lint.py FILE`. The skill shows its directory when it loads. Fix each hard finding. Advisory findings do not block.
+`make prose` runs the STE linter on each Markdown file. A hard finding fails it and advisory findings do not. The hard findings are the rules above for sentence length, semicolons and conjunctions.
+
+Old files that fail go in `.prose-lint-exempt`. The list can only shrink **(enforced)**. Markdown that is not prose, such as a generated changelog, goes in the `exclude` of the `prose` hook in `.pre-commit-config.yaml`.
 
 ## Tests
 

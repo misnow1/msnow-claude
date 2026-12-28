@@ -232,3 +232,35 @@ def test_the_links_hook_runs_the_pinned_lychee_script_offline_on_markdown_files(
     assert hook["require_serial"] is True
     assert hook["stages"] == ["pre-commit"]
     assert hook.get("pass_filenames", True) is True
+
+
+@pytest.mark.parametrize("name", LANGUAGE_SETS)
+def test_the_prose_hook_runs_the_exempt_list_check_on_markdown_files(
+    tmp_path: Path, released: FixtureTemplate, name: str
+) -> None:
+    target = rendered_repo(tmp_path, released, LANGUAGE_SETS[name])
+
+    hook = hooks_by_id(target)["prose"]
+
+    assert hook["language"] == "unsupported"
+    assert hook["entry"] == "sh scripts/check-prose"
+    assert hook["files"] == r"\.md$"
+    assert hook["exclude"] == VENDORED
+    # One run downloads the linter once, and the lines about the list print once.
+    assert hook["require_serial"] is True
+    assert hook["stages"] == ["pre-commit"]
+    assert hook.get("pass_filenames", True) is True
+    assert "args" not in hook
+
+
+@pytest.mark.parametrize("name", LANGUAGE_SETS)
+def test_a_new_repo_has_an_empty_prose_exempt_list_that_says_it_can_only_shrink(
+    tmp_path: Path, released: FixtureTemplate, name: str
+) -> None:
+    target = rendered_repo(tmp_path, released, LANGUAGE_SETS[name])
+
+    lines = (target / ".prose-lint-exempt").read_text().splitlines()
+
+    assert [line for line in lines if line.strip() and not line.startswith("#")] == []
+    assert any("can only shrink" in line for line in lines)
+    assert any("in every repo" in line for line in lines)  # the prose job is in shared.yml

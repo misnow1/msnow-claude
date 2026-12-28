@@ -26,3 +26,5 @@ A bump of the pin is a change to the template. Dependabot cannot update it, and 
 - The pin needs a manual bump. A Claude Code older than 2.1.324 cannot load a marketplace that a commit pins.
 - The pin does not hold on a machine where a marketplace named `mattpocock` is already registered with no pin. In a test, the install kept the head of the default branch, and a marketplace update did not change it. The machine of the repo owner is in this state. `claude plugin marketplace list --json` shows the `ref` of each marketplace. The docs do not say whether an interactive session replaces the unpinned source with the pinned one.
 - A plugin that project settings enable does not load until someone installs it on the machine. The install commands fail at first. Claude Code adds the marketplaces in the background, and only after the user accepts the folder trust dialog in an interactive session. `CONTRIBUTING.md` gives the order.
+
+Changed by ADR 0011 on 2026-12-27: the marketplace of `msnow-claude` still has no pin. The template pins one file of this repo, `ste-lint.py`, to a commit and a sha256.
