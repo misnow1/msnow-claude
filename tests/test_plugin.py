@@ -88,3 +88,11 @@ def test_the_review_skill_starts_the_three_agents_and_keeps_their_model() -> Non
         assert f"msnow:{name}" in skill
     # A `model` parameter on the Agent call beats the `model: opus` of the agent file.
     assert "Do not pass `model`" in skill
+
+
+def test_the_plugin_holds_no_unslop() -> None:
+    # `unslop` comes from its upstream repo, so the plugin ships no copy of it.
+    skills = sorted((PLUGIN / "skills").glob("*/SKILL.md"))
+    assert [p for p in skills if p.parent.name == "unslop"] == []
+    assert [p for p in skills if "name: unslop\n" in p.read_text()] == []
+    assert list(PLUGIN.rglob("ste-lint.py")) == []

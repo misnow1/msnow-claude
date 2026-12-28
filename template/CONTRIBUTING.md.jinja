@@ -22,6 +22,14 @@ claude plugin install mattpocock-skills@mattpocock --scope project
 
 Before step 1, the commands fail because the marketplaces are not known yet. If they still fail after step 1, run `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude -p /usage` once, and run the commands again.
 
+The prose rules use the `unslop` skill from [andrewthetechie/andrew-skills](https://github.com/andrewthetechie/andrew-skills). Install it once on each machine, not for each clone. The command needs Node 22.20 or later:
+
+```sh
+npx skills@1.12.2 add andrewthetechie/andrew-skills@a1512fadb4b94deca8251222a5378266aa84e3f7 --skill unslop -g -a claude-code
+```
+
+Confirm the install when the command asks. If it then offers the `find-skills` skill, answer no. An update from the template can change the commit in this command. Run the command again after such an update.
+
 ## Workflow
 
 - Every change reaches the default branch through a pull request.
@@ -123,7 +131,7 @@ This repo adds no majors yet. A major is a finding that can cause unauthorized a
 
 ## Writing
 
-Write docs, comments, commits, pull requests and issues in Simplified Technical English. Use `/msnow:unslop`.
+Write docs, comments, commits, pull requests and issues in Simplified Technical English. Use `/unslop`.
 
 - Use 25 words or fewer in a sentence **(enforced)**.
 - Use 20 words or fewer in an instruction.

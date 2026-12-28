@@ -53,7 +53,6 @@ The plugin `msnow` holds these parts:
 
 - The `review` skill. It starts three reviewers in parallel on a plan or a diff: standards, spec and correctness.
 - The agents `standards-reviewer`, `spec-reviewer`, `correctness-reviewer` and `issue-reviewer`. Each sets `model: opus` and has no Edit, Write or NotebookEdit tool. Each can still run Bash. Its prompt asks it to use Bash only to read (ADR 0006).
-- The `unslop` skill, with its STE linter. It is an unchanged copy of the skill in [andrewthetechie/andrew-skills](https://github.com/andrewthetechie/andrew-skills) at commit `d8cc7f0c`. The MIT license in `licenses/` covers the material and the linter that it adapts from `asd-ste100-skill`.
 
 Install it once on each machine:
 
@@ -63,6 +62,16 @@ Install it once on each machine:
 ```
 
 Run the review with `/msnow:review`. Do not pass `model` when you start the reviewers, because a `model` parameter on the call overrides `model: opus`. `CLAUDE_CODE_SUBAGENT_MODEL` does not override it, but `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` does.
+
+## The unslop skill
+
+The `unslop` skill comes from [andrewthetechie/andrew-skills](https://github.com/andrewthetechie/andrew-skills), and the plugin holds no copy of it. Install it once on each machine. The command needs Node 22.20 or later:
+
+```sh
+npx skills@1.12.2 add andrewthetechie/andrew-skills@a1512fadb4b94deca8251222a5378266aa84e3f7 --skill unslop -g -a claude-code
+```
+
+Confirm the install when the command asks. If it then offers the `find-skills` skill, answer no. Run the skill with `/unslop`. `docs/adr/0012-upstream-ste-linter.md` explains the pin and its limits.
 
 ## Status line
 

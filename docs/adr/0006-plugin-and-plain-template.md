@@ -44,3 +44,5 @@ Changed by ADR 0008 on 2026-12-26: the project settings enable the plugin, but t
 Changed by ADR 0009 on 2026-12-26: the ruleset requires the checks of the shared workflow and of each language workflow, except `python-audit`. The script needs `--repo` or `GH_REPO`.
 
 Changed by ADR 0011 on 2026-12-26: the checks `markdownlint` and `links` have no exempt list. The fix for an old doc is cheap, so the list would cost more than it saves.
+
+Changed by ADR 0012 on 2026-12-28: the plugin no longer holds `unslop`. Each person installs the skill from its upstream repo.
