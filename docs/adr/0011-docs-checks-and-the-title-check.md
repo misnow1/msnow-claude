@@ -72,3 +72,5 @@ The list is for old prose. Markdown that is not prose, such as a generated chang
 - The exempt list parsing is in three scripts: `check-file-length`, `check-exempt-shrinks` and `check-prose`.
 
 Changed by ADR 0012 on 2026-12-28: `ste-lint` downloads `ste-lint.py` from `andrewthetechie/andrew-skills` and not from this repo. A change to the `ste-lint.py` of the plugin no longer affects the check. An upstream change reaches the template repos only through a new pin. Nothing checks that the pin is the newest.
+
+Changed by ADR 0012 on 2026-12-28: the plugin no longer holds `unslop` or its `ste-lint.py`.

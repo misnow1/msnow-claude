@@ -221,6 +221,30 @@ def test_contributing_gives_the_plugin_set_up(rendered: Rendered) -> None:
     assert text.index("trust dialog") < text.index(install)
 
 
+def test_contributing_gives_the_unslop_install_apart_from_the_clone_steps(
+    rendered: Rendered,
+) -> None:
+    intro = rendered.text("CONTRIBUTING.md").split("\n## ", 1)[0]
+
+    paragraphs = intro.split("\n\n")
+    (command,) = [i for i, p in enumerate(paragraphs) if "npx skills@1.12.2 add" in p]
+    clone_steps = ["claude plugin install", "CLAUDE_CODE_SYNC_PLUGIN_INSTALL"]
+    last_step = max(i for i, p in enumerate(paragraphs) if any(s in p for s in clone_steps))
+    # The clone steps and their troubleshooting note come first. The skill is per machine.
+    assert command > last_step
+    around = " ".join(paragraphs[command - 1 : command + 2])
+    phrases = ["once on each machine", "Node 22.20 or later", "Confirm the install", "answer no"]
+    for phrase in phrases:
+        assert phrase in around
+
+
+def test_the_writing_section_names_the_upstream_skill(rendered: Rendered) -> None:
+    text = rendered.text("CONTRIBUTING.md")
+
+    assert "`/unslop`" in section(text, "Writing")
+    assert "/msnow:unslop" not in text
+
+
 def test_claude_md_imports_agents_md(rendered: Rendered) -> None:
     assert rendered.text("CLAUDE.md") == "@AGENTS.md\n"
 

@@ -1,8 +1,8 @@
 """scripts/ste-lint and scripts/check-prose: the STE prose check and its exempt list.
 
-Most tests use a stand-in for `curl` and a stand-in linter in the cache, so they need no network
-and do not depend on the `ste-lint.py` of this working tree. The tests with the `network` marker use
-the real pinned file.
+Most tests use a stand-in for `curl` and a stand-in linter in the cache, so they need no network.
+The tests with the `network` marker use the real pinned file. One test also holds the `unslop`
+install command in the docs to the commit of the linter.
 """
 
 import os
@@ -125,6 +125,20 @@ def cached_files(root: Path) -> list[Path]:
 def test_the_script_pins_a_commit_and_a_sum() -> None:
     assert COMMIT
     assert SUM
+
+
+def test_the_unslop_install_command_pins_the_commit_of_the_linter() -> None:
+    # The skill and the linter are one upstream repo, so a person installs the skill at the same
+    # commit that the check runs.
+    commands = []
+    for doc in ["README.md", "template/CONTRIBUTING.md.jinja"]:
+        text = (REPO_ROOT / doc).read_text()
+        found = re.findall(r"^npx skills@.*andrew-skills.*$", text, re.MULTILINE)
+        assert len(found) == 1, doc
+        commands.append(found[0])
+
+    assert commands[0] == commands[1]  # one CLI version and one set of flags
+    assert f"andrewthetechie/andrew-skills@{COMMIT} " in commands[0]
 
 
 def test_the_download_is_the_pinned_file_over_https(tmp_path: Path) -> None:

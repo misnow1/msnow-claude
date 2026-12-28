@@ -18,7 +18,8 @@
 # downloads it again.
 #
 # To move to a new linter, change COMMIT and SUM together. Take the sum from the file at that
-# commit, and check it against the file that you download.
+# commit, and check it against the file that you download. The `unslop` install command in
+# CONTRIBUTING.md names the same commit, so change it there too.
 #
 # The linter prints the text that it finds, which can be an em dash. A locale such as Latin-1 cannot
 # encode it. Python then exits 1 with no summary line, so the output is always UTF-8.
