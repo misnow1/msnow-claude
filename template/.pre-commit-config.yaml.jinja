@@ -30,6 +30,14 @@ repos:
         files: '\.md$'
         exclude: '{{ vendored }}'
         require_serial: true
+      - id: prose
+        name: prose
+        stages: [pre-commit]
+        language: unsupported
+        entry: sh scripts/check-prose
+        files: '\.md$'
+        exclude: '{{ vendored }}'
+        require_serial: true
 {%- if "python" in languages %}
       - id: python-lint
         name: python lint

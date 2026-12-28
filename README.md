@@ -8,7 +8,7 @@ To render the template into a repo:
 uvx copier copy --vcs-ref HEAD gh:misnow1/msnow-claude TARGET
 ```
 
-Use `--vcs-ref HEAD` for now, because the tag `v0.1.0` is the old layout. Ticket #39 tags `v0.2.0`. Until then, run `copier update --vcs-ref HEAD` in a repo that you rendered this way. After that tag, Copier picks the newest tag. Copier keeps the edits that the repo made.
+Use `--vcs-ref HEAD` for now, because the tag `v0.1.0` is the old layout. Ticket #39 tags `v0.2.0`. Until then, run `copier update --vcs-ref HEAD` in a repo that you rendered this way. After that tag, Copier picks the newest tag. Copier keeps the edits that the repo made. An update that moves the pin of the STE linter can need doc fixes.
 
 The template gives each repo a `Makefile` with one `check` entry point for the static checks, a pre-commit config and a file-length check. A repo with a language also gets the CI workflow `file-length.yml`. A repo with no language has no CI job for the length check, because the check matches no file. `docs/adr/0005-file-length-with-scc-in-pre-commit.md` explains the check.
 
@@ -22,9 +22,11 @@ With the language `python`, the template also writes these files:
 
 The Python tools come from the dev group of the project: `ruff`, `mypy`, `pytest` and `pytest-cov`. The project needs a `uv.lock`. The template never changes `pyproject.toml`. `docs/adr/0007-python-tools-in-the-template.md` explains these choices.
 
-Old files that are above the limit go in `.file-length-exempt`. The list can only shrink. The check fails for a listed file that now passes or is gone. In a repo with a language, CI fails a pull request that adds a line. `make exempt-shrinks BASE=<commit>` runs that comparison. The same script, `scripts/check-exempt-shrinks`, can serve other exempt lists.
+Old files that are above the limit go in `.file-length-exempt`. The list can only shrink. The check fails for a listed file that now passes or is gone. In a repo with a language, CI fails a pull request that adds a line. `make exempt-shrinks BASE=<commit>` runs that comparison. `EXEMPT_LIST` names another list, and CI compares `.prose-lint-exempt` in every repo.
 
-Each repo also gets two docs checks. `make markdownlint` runs markdownlint-cli2 with only rule MD034, which bans a bare URL. `.markdownlint-cli2.yaml` holds that setting. `make links` runs lychee offline, so it checks relative links and files and no other site. `scripts/lychee` downloads a pinned lychee binary and checks its sha256. Both targets are part of `make check` and have a job in `shared.yml`. `docs/adr/0011-docs-checks-and-the-title-check.md` explains the choices.
+Each repo also gets three docs checks. `make markdownlint` runs markdownlint-cli2 with only rule MD034, which bans a bare URL. `.markdownlint-cli2.yaml` holds that setting. `make links` runs lychee offline, so it checks relative links and files and no other site. `scripts/lychee` downloads a pinned lychee binary and checks its sha256. 
+
+`make prose` runs the STE linter, and only its hard findings fail. `scripts/ste-lint` downloads `ste-lint.py` from a pinned commit and checks its sha256. Old files that fail go in `.prose-lint-exempt`, and the list can only shrink. The three targets are part of `make check` and have a job in `shared.yml`. `docs/adr/0011-docs-checks-and-the-title-check.md` explains the choices.
 
 The template also writes these files for each repo:
 

@@ -35,11 +35,12 @@ def project(projects: Projects) -> Iterator[Callable[[str], Project]]:
 
 
 @pytest.mark.network
-@pytest.mark.parametrize("target", ["markdownlint", "links"])
+@pytest.mark.parametrize("name", ["none", "python"])
+@pytest.mark.parametrize("target", ["markdownlint", "links", "prose"])
 def test_a_rendered_repo_passes_each_docs_check(
-    project: Callable[[str], Project], target: str
+    project: Callable[[str], Project], name: str, target: str
 ) -> None:
-    result = project("none").make(target)
+    result = project(name).make(target)
 
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -160,14 +161,81 @@ def test_links_leaves_a_symlink_to_a_markdown_file_alone(
 
 
 @pytest.mark.network
-@pytest.mark.parametrize("target", ["markdownlint", "links"])
+@pytest.mark.parametrize("target", ["markdownlint", "links", "prose"])
 def test_a_docs_check_leaves_a_vendored_folder_alone(
     project: Callable[[str], Project], target: str
 ) -> None:
     repo = project("none")
-    repo.write("vendor/lib/README.md", "# Lib\n\nSee https://example.com and [x](docs/gone.md).\n")
-    repo.write("third_party/README.md", "# Third\n\nSee https://example.com and [x](gone.md).\n")
+    bad = "# Lib\n\nSee https://example.com and [x](docs/gone.md); then stop.\n"
+    repo.write("vendor/lib/README.md", bad)
+    repo.write("third_party/README.md", bad)
+    repo.write("node_modules/pkg/README.md", bad)
 
     result = repo.make(target)
 
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.network
+def test_prose_fails_a_hard_finding_and_names_the_file_and_the_rule(
+    project: Callable[[str], Project],
+) -> None:
+    repo = project("none")
+    repo.write("bad.md", "# Bad\n\nRun it; then stop.\n")  # not committed
+
+    result = repo.make("prose")
+
+    assert result.returncode != 0
+    assert "bad.md" in result.stdout + result.stderr
+    assert "semicolon" in result.stdout + result.stderr
+
+
+@pytest.mark.network
+def test_prose_passes_an_advisory_finding(project: Callable[[str], Project]) -> None:
+    repo = project("none")
+    repo.write("soft.md", "# Soft\n\nThe tool was run by the team.\n")
+
+    result = repo.make("prose")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.network
+def test_prose_passes_a_file_on_the_exempt_list_and_fails_it_after_the_fix(
+    project: Callable[[str], Project],
+) -> None:
+    repo = project("none")
+    repo.write("old.md", "# Old\n\nRun it; then stop.\n")
+    repo.write(".prose-lint-exempt", "# Old files.\nold.md\n")
+
+    listed = repo.make("prose")
+    repo.write("old.md", "# Old\n\nRun it. Then stop.\n")
+    fixed = repo.make("prose")
+
+    assert listed.returncode == 0, listed.stdout + listed.stderr
+    assert fixed.returncode != 0
+    assert "old.md: no hard finding. Remove its line from .prose-lint-exempt" in fixed.stdout
+
+
+@pytest.mark.network
+def test_a_commit_of_a_markdown_file_with_a_hard_finding_is_blocked(
+    project: Callable[[str], Project],
+) -> None:
+    repo = project("none")
+    repo.make("hooks")
+    repo.write("bad.md", "# Bad\n\nRun it; then stop.\n")
+    git(repo.root, "add", "bad.md")
+
+    commit = subprocess.run(
+        ["git", "commit", "-q", "-m", "docs: add a bad file"],
+        cwd=repo.root,
+        env={**os.environ, **GIT_ENV},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+    output = commit.stdout + commit.stderr
+    assert commit.returncode != 0
+    assert "bad.md" in output
+    assert "semicolon" in output

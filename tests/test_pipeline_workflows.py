@@ -182,6 +182,15 @@ def test_an_unpinned_action_in_a_job_that_is_not_required_is_reported() -> None:
     assert problems == ["action not pinned to a full SHA: actions/checkout@v7"]
 
 
+def test_a_job_key_given_twice_is_reported() -> None:
+    text = workflow()
+    twice = text + text[text.index("  file-length:") :]
+
+    assert workflow_problems({"w.yml": twice}, ["file-length"]) == [
+        "w.yml: key used twice: file-length"
+    ]
+
+
 @pytest.mark.parametrize("automerge", ["native", "sweep"])
 @pytest.mark.parametrize("name", LANGUAGE_SETS)
 def test_the_generated_workflows_follow_the_rules_for_the_required_checks(
@@ -240,7 +249,7 @@ def test_the_file_length_job_fetches_the_history_and_checks_that_the_exempt_list
     }
 
 
-@pytest.mark.parametrize("job", ["markdownlint", "links"])
+@pytest.mark.parametrize("job", ["markdownlint", "links", "prose"])
 def test_a_docs_job_runs_its_make_target_with_a_pinned_uv_and_no_stored_credentials(
     job: str,
 ) -> None:
@@ -257,6 +266,33 @@ def test_a_docs_job_runs_its_make_target_with_a_pinned_uv_and_no_stored_credenti
     (setup,) = [s for s in steps if "setup-uv" in s.get("uses", "")]
     assert set(setup["with"]) == {"version", "enable-cache"}
     assert setup["with"]["enable-cache"] is False
+
+
+def test_the_prose_job_fetches_the_history_and_checks_that_its_exempt_list_shrinks() -> None:
+    text = (WORKFLOWS / "shared.yml").read_text()
+
+    steps = yaml.safe_load(text)["jobs"]["prose"]["steps"]
+
+    checkout = next(step for step in steps if step.get("uses", "").startswith("actions/checkout@"))
+    assert checkout["with"]["fetch-depth"] == 0
+    shrink = next(step for step in steps if step.get("run") == "make exempt-shrinks")
+    # Both values come in through the environment, so neither one can run as code.
+    assert shrink["env"] == {
+        "BASE": "${{ github.event.pull_request.base.sha || github.event.before }}",
+        "EXEMPT_LIST": ".prose-lint-exempt",
+    }
+    # The check of the files comes first, so a failed check stops the job before the comparison.
+    assert steps.index({"run": "make prose"}) < steps.index(shrink)
+
+
+def test_only_the_prose_job_of_the_shared_workflow_fetches_the_history() -> None:
+    text = (WORKFLOWS / "shared.yml").read_text()
+
+    jobs = yaml.safe_load(text)["jobs"]
+
+    for name, job in jobs.items():
+        (checkout,) = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
+        assert ("fetch-depth" in checkout["with"]) == (name == "prose")
 
 
 PYTHON_JOBS = ["python-audit", "python-lint", "python-test", "python-typecheck"]
