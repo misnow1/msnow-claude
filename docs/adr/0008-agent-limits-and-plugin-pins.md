@@ -28,3 +28,5 @@ A bump of the pin is a change to the template. Dependabot cannot update it, and 
 - A plugin that project settings enable does not load until someone installs it on the machine. The install commands fail at first. Claude Code adds the marketplaces in the background, and only after the user accepts the folder trust dialog in an interactive session. `CONTRIBUTING.md` gives the order.
 
 Changed by ADR 0011 on 2026-12-27: the marketplace of `msnow-claude` still has no pin. The template pins one file of this repo, `ste-lint.py`, to a commit and a sha256.
+
+Changed by ADR 0012 on 2026-12-28: the template downloads `ste-lint.py` from `andrewthetechie/andrew-skills` and not from this repo. It still pins the file to a commit and a sha256.

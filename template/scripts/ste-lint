@@ -1,5 +1,6 @@
 #!/bin/sh
-# Run the STE linter ste-lint.py of the msnow plugin. Download the pinned file when the cache has none.
+# Run the STE linter ste-lint.py of andrewthetechie/andrew-skills. Download the pinned file when the
+# cache has none.
 #
 # Usage: ste-lint [LINTER ARGUMENT...]
 #
@@ -8,8 +9,9 @@
 # install the linter. A download that fails, a machine with no sha256 tool and a wrong sum each give
 # 3 and leave no file. check-prose uses the difference.
 #
-# The file is the one that the msnow-claude repo has at the commit below. The script checks its sha256
-# against SUM, so a changed download fails. The linter runs on Python 3.13 through uv.
+# The file is the one that the andrewthetechie/andrew-skills repo on GitHub has at the commit below.
+# The script checks its sha256 against SUM, so a changed download fails. The linter runs on Python
+# 3.13 through uv.
 #
 # The cache is $PRE_COMMIT_HOME, or $XDG_CACHE_HOME/pre-commit, or ~/.cache/pre-commit. The folder
 # ste-lint-COMMIT inside it holds the file. `pre-commit clean` removes it, and the next run
@@ -17,10 +19,13 @@
 #
 # To move to a new linter, change COMMIT and SUM together. Take the sum from the file at that
 # commit, and check it against the file that you download.
+#
+# The linter prints the text that it finds, which can be an em dash. A locale such as Latin-1 cannot
+# encode it. Python then exits 1 with no summary line, so the output is always UTF-8.
 
-COMMIT=57c05b5424a8b01e45c3629d9f7fc7a507042299
-SUM=844ae555f45c59420706cf7f025e972ddf63018a535a6898fae108d14aefc2ca
-URL=https://raw.githubusercontent.com/misnow1/msnow-claude/$COMMIT/plugins/msnow/skills/unslop/scripts/ste-lint.py
+COMMIT=a1512fadb4b94deca8251222a5378266aa84e3f7
+SUM=05fe180516a27187551bdcbe8e8663dcc5dd019fc651ba54c2a0c75254180cd1
+URL=https://raw.githubusercontent.com/andrewthetechie/andrew-skills/$COMMIT/skills/unslop/scripts/ste-lint.py
 
 cache=${PRE_COMMIT_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pre-commit}/ste-lint-$COMMIT
 linter=$cache/ste-lint.py
@@ -63,4 +68,4 @@ install_linter() {
 if [ ! -f "$linter" ]; then
     (install_linter) || exit 3
 fi
-exec uv run --no-project --python 3.13 -- python "$linter" "$@"
+exec env PYTHONIOENCODING=utf-8 uv run --no-project --python 3.13 -- python "$linter" "$@"

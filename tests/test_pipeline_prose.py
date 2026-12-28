@@ -19,7 +19,7 @@ SCRIPTS = REPO_ROOT / "template" / "scripts"
 STE_LINT = SCRIPTS / "ste-lint"
 CHECK_PROSE = SCRIPTS / "check-prose"
 EXEMPT = ".prose-lint-exempt"
-LINTER_PATH = "plugins/msnow/skills/unslop/scripts/ste-lint.py"
+LINTER_PATH = "skills/unslop/scripts/ste-lint.py"
 
 
 def pinned(name: str, pattern: str) -> str:
@@ -104,7 +104,7 @@ def run(
         cwd=root,
         env={**base, **(env or {})},
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         check=False,
         timeout=300,
     )
@@ -133,7 +133,8 @@ def test_the_download_is_the_pinned_file_over_https(tmp_path: Path) -> None:
     run(tmp_path, STE_LINT, "--selftest", env={"PAYLOAD": "junk"}, bin_dir=bin_dir)
 
     (call,) = curl_calls(bin_dir)
-    url = f"https://raw.githubusercontent.com/misnow1/msnow-claude/{COMMIT}/{LINTER_PATH}"
+    upstream = "https://raw.githubusercontent.com/andrewthetechie/andrew-skills"
+    url = f"{upstream}/{COMMIT}/{LINTER_PATH}"
     assert url in call.split()
     assert "--proto =https" in call
     assert "--tlsv1.2" in call
@@ -217,6 +218,16 @@ def test_a_cached_file_runs_with_the_arguments_and_no_download(
     assert result.stdout == "linter stand-in: -- a b.md\n"
     assert result.returncode == 7  # the exit code of the linter reaches the caller
     assert curl_calls(bin_dir) == []
+
+
+def test_the_linter_can_print_a_dash_when_the_locale_cannot(tmp_path: Path) -> None:
+    """A rule prints the em dash that it finds. A crash there would exit 1, as a finding does."""
+    seed_cache(tmp_path, 'print("dash: \\u2014")\n')
+
+    result = run(tmp_path, STE_LINT, "x.md", env={"PYTHONIOENCODING": "ascii"})
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "dash: \u2014\n"
 
 
 # scripts/check-prose, with a stand-in linter

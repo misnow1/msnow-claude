@@ -70,3 +70,5 @@ The list is for old prose. Markdown that is not prose, such as a generated chang
 - The linter reads YAML front matter, HTML comments, inline HTML and entities such as `&amp;` as prose.
 - `ste-lint` checks the sum only at the download. A cached file that is damaged later can pass each doc. CI downloads the file again, and `pre-commit clean` removes the cache.
 - The exempt list parsing is in three scripts: `check-file-length`, `check-exempt-shrinks` and `check-prose`.
+
+Changed by ADR 0012 on 2026-12-28: `ste-lint` downloads `ste-lint.py` from `andrewthetechie/andrew-skills` and not from this repo. A change to the `ste-lint.py` of the plugin no longer affects the check. An upstream change reaches the template repos only through a new pin. Nothing checks that the pin is the newest.

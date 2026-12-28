@@ -26,7 +26,7 @@ Old files that are above the limit go in `.file-length-exempt`. The list can onl
 
 Each repo also gets three docs checks. `make markdownlint` runs markdownlint-cli2 with only rule MD034, which bans a bare URL. `.markdownlint-cli2.yaml` holds that setting. `make links` runs lychee offline, so it checks relative links and files and no other site. `scripts/lychee` downloads a pinned lychee binary and checks its sha256. 
 
-`make prose` runs the STE linter, and only its hard findings fail. `scripts/ste-lint` downloads `ste-lint.py` from a pinned commit and checks its sha256. Old files that fail go in `.prose-lint-exempt`, and the list can only shrink. The three targets are part of `make check` and have a job in `shared.yml`. `docs/adr/0011-docs-checks-and-the-title-check.md` explains the choices.
+`make prose` runs the STE linter, and only its hard findings fail. `scripts/ste-lint` downloads `ste-lint.py` from a pinned commit of [andrewthetechie/andrew-skills](https://github.com/andrewthetechie/andrew-skills) and checks its sha256. `docs/adr/0012-upstream-ste-linter.md` explains that source and its limits. Old files that fail go in `.prose-lint-exempt`, and the list can only shrink. The three targets are part of `make check` and have a job in `shared.yml`. `docs/adr/0011-docs-checks-and-the-title-check.md` explains the choices.
 
 The template also writes these files for each repo:
 
@@ -53,7 +53,7 @@ The plugin `msnow` holds these parts:
 
 - The `review` skill. It starts three reviewers in parallel on a plan or a diff: standards, spec and correctness.
 - The agents `standards-reviewer`, `spec-reviewer`, `correctness-reviewer` and `issue-reviewer`. Each sets `model: opus` and has no Edit, Write or NotebookEdit tool. Each can still run Bash. Its prompt asks it to use Bash only to read (ADR 0006).
-- The `unslop` skill, with its STE linter. It is an unchanged copy of the skill. The MIT license in `licenses/` covers the material and the linter that it adapts from `asd-ste100-skill`.
+- The `unslop` skill, with its STE linter. It is an unchanged copy of the skill in [andrewthetechie/andrew-skills](https://github.com/andrewthetechie/andrew-skills) at commit `d8cc7f0c`. The MIT license in `licenses/` covers the material and the linter that it adapts from `asd-ste100-skill`.
 
 Install it once on each machine:
 
