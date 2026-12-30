@@ -9,7 +9,7 @@ name: Pull request title
 # synchronize is here because a required check must report on each new head.
 #
 # There is no concurrency group. The sweep of Dependabot counts a cancelled check as not green. The
-# action reads the current title from the API, so a run that ends late judges the current title.
+# action reads the title from the API when it starts, and each rename starts a new run.
 
 on:
   pull_request:

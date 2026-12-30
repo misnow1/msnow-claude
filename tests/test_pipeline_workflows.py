@@ -327,8 +327,8 @@ def test_only_the_title_workflow_runs_on_an_edit_of_a_pull_request() -> None:
     # An edit of the description must not run the code checks again.
     edited = []
     for path in sorted(WORKFLOWS.iterdir()):
-        text = path.read_text()
-        if "edited" in text:
+        pull_request = triggers_of(yaml.safe_load(path.read_text())).get("pull_request") or {}
+        if "edited" in pull_request.get("types", []):
             edited.append(path.name)
 
     assert edited == [TITLE_WORKFLOW]

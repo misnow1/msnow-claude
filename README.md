@@ -28,7 +28,7 @@ Each repo also gets three docs checks. `make markdownlint` runs markdownlint-cli
 
 `make prose` runs the STE linter, and only its hard findings fail. `scripts/ste-lint` downloads `ste-lint.py` from a pinned commit of [andrewthetechie/andrew-skills](https://github.com/andrewthetechie/andrew-skills) and checks its sha256. `docs/adr/0012-upstream-ste-linter.md` explains that source and its limits. Old files that fail go in `.prose-lint-exempt`, and the list can only shrink. The three targets are part of `make check` and have a job in `shared.yml`. `docs/adr/0011-docs-checks-and-the-title-check.md` explains the choices.
 
-A squash merge uses the pull request title as the commit title. So `pull-request.yml` checks that the title is a Conventional Commit, and it is a required check. A `commit-msg` hook checks the message of `git commit` on your machine. Run `make hooks` once in each clone to install the hooks.
+A squash merge uses the pull request title as the commit title. So `pull-request.yml` checks that the title is a Conventional Commit, and its job `pull-request-title` is a required check. A `commit-msg` hook checks the message of `git commit` on your machine. Run `make hooks` once in each clone to install the hooks.
 
 The template also writes these files for each repo:
 

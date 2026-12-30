@@ -102,6 +102,7 @@ On 2026-12-30 we ran the template with the answer `native` on a public scratch r
 - A Dependabot patch update of the hook or of the title action merges with no review. The hook runs on developer machines. The token of the action can only read pull requests.
 - pre-commit builds the hook with `pip`, and the build dependencies have no pin. This runs only on developer machines, never in CI.
 - After a title check fails and then passes, the pull request keeps both results. The sweep reads each result, so it holds such a pull request.
+- The sweep needs each check that is present to pass, not a given list of checks. So a pull request with only a passing title check can look green. This can happen when another workflow never starts. We did not reproduce it.
 
 Changed by ADR 0012 on 2026-12-28: `ste-lint` downloads `ste-lint.py` from `andrewthetechie/andrew-skills` and not from this repo. A change to the `ste-lint.py` of the plugin no longer affects the check. An upstream change reaches the template repos only through a new pin. Nothing checks that the pin is the newest.
 
