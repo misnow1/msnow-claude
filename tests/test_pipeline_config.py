@@ -264,3 +264,25 @@ def test_a_new_repo_has_an_empty_prose_exempt_list_that_says_it_can_only_shrink(
     assert [line for line in lines if line.strip() and not line.startswith("#")] == []
     assert any("can only shrink" in line for line in lines)
     assert any("in every repo" in line for line in lines)  # the prose job is in shared.yml
+
+
+CONVENTIONAL_REPO = "https://github.com/compilerla/conventional-pre-commit"
+
+
+@pytest.mark.parametrize("name", LANGUAGE_SETS)
+def test_the_commit_message_hook_is_pinned_and_runs_only_at_the_commit_msg_stage(
+    tmp_path: Path, released: FixtureTemplate, name: str
+) -> None:
+    target = rendered_repo(tmp_path, released, LANGUAGE_SETS[name])
+    raw = (target / ".pre-commit-config.yaml").read_text()
+    repos = [r for r in yaml.safe_load(raw)["repos"] if r["repo"] == CONVENTIONAL_REPO]
+
+    (repo,) = repos
+    (hook,) = repo["hooks"]
+
+    assert re.fullmatch(r"[0-9a-f]{40}", repo["rev"])
+    assert re.search(rf"rev: {repo['rev']} +# frozen: v\d+\.\d+\.\d+", raw)
+    assert hook["id"] == "conventional-pre-commit"
+    assert hook["stages"] == ["commit-msg"]
+    # With no --strict, a fixup! commit and a merge commit pass.
+    assert "args" not in hook

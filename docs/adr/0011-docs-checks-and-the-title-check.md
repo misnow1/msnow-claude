@@ -2,7 +2,7 @@
 
 The template adds three docs checks to each repo: `markdownlint`, `links` and `prose`. Each one is a job of `shared.yml` and a required check. Each one also runs in `make check` and in the pre-commit hook. This note records the choices that are hard to see from the files.
 
-It amends ADR 0005, ADR 0006, ADR 0008, ADR 0009 and ADR 0010. Ticket #38 asks for these checks. A later pull request of that ticket adds the pull request title check to this note.
+It amends ADR 0005, ADR 0006, ADR 0008, ADR 0009 and ADR 0010. Ticket #38 asks for these checks. The title check and the commit message hook came last, on 2026-12-30.
 
 ## markdownlint checks one rule
 
@@ -57,6 +57,22 @@ ADR 0008 leaves the marketplace of this repo with no pin, and the plugin follows
 
 The list is for old prose. Markdown that is not prose, such as a generated changelog, goes in the `exclude` of the `prose` hook. So does a file whose front matter fails the linter, such as a skill with a long `description`.
 
+## The title check is a workflow of its own
+
+A squash merge uses the pull request title as the commit title. `pull-request.yml` runs `amannn/action-semantic-pull-request` on it, and `pull-request-title` is a required check.
+
+The workflow runs on `opened`, `edited`, `synchronize` and `reopened`. Only this workflow runs on `edited`, so an edit of the description does not run the code checks again. `synchronize` is needed because a required check must report on each new head.
+
+The job can only read pull requests, and it has no checkout. The action reads the current title from the API. So the workflow has no `concurrency` group, because the sweep counts a cancelled check as not green.
+
+The check has no exempt list. A title is not an old file, so an old repo has nothing to fix.
+
+## The commit message hook
+
+The pre-commit config has the hook `conventional-pre-commit` at the `commit-msg` stage, pinned to a commit. CI does not check commit messages. A squash merge replaces them with the title, which CI does check.
+
+The hook runs without `--strict`, so a `fixup!` commit and a merge commit pass.
+
 ## Limits we accept
 
 - Dependabot cannot update the lychee version, its sums or the Node version. A change to the template moves them, and `copier update` carries the change to each repo.
@@ -70,6 +86,13 @@ The list is for old prose. Markdown that is not prose, such as a generated chang
 - The linter reads YAML front matter, HTML comments, inline HTML and entities such as `&amp;` as prose.
 - `ste-lint` checks the sum only at the download. A cached file that is damaged later can pass each doc. CI downloads the file again, and `pre-commit clean` removes the cache.
 - The exempt list parsing is in three scripts: `check-file-length`, `check-exempt-shrinks` and `check-prose`.
+- GitHub stores the squash title when someone turns auto-merge on, so a later rename may not reach the commit. A person can also edit the title in the merge box. The check sees neither.
+- The title check runs for every author. A `Revert "…"` title from the GitHub button fails, so rename it to `revert: …`.
+- The hook and the title check differ. The hook accepts `Feat:`, limits the characters of a scope and needs a blank line before the body.
+- `git revert` and `git cherry-pick` skip the hook.
+- A Dependabot patch update of the hook or of the title action merges with no review. The hook runs on developer machines. The token of the action can only read pull requests.
+- pre-commit builds the hook with `pip`, and the build dependencies have no pin. This runs only on developer machines, never in CI.
+- The sweep may see an old failed title check next to a newer pass, and then it holds the pull request.
 
 Changed by ADR 0012 on 2026-12-28: `ste-lint` downloads `ste-lint.py` from `andrewthetechie/andrew-skills` and not from this repo. A change to the `ste-lint.py` of the plugin no longer affects the check. An upstream change reaches the template repos only through a new pin. Nothing checks that the pin is the newest.
 

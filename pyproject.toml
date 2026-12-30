@@ -14,4 +14,4 @@ required-version = ">=0.9.30"
 package = false
 
 [tool.pytest.ini_options]
-markers = ["network: runs the real pre-commit, Go, scc, Node, markdownlint-cli2, lychee, ste-lint.py, uv and the tools of a Python project, so it needs network on its first run"]
+markers = ["network: runs the real pre-commit, Go, scc, Node, markdownlint-cli2, lychee, conventional-pre-commit, ste-lint.py, uv and the tools of a Python project, so it needs network on its first run"]

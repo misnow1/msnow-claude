@@ -1,8 +1,8 @@
 """The real tools: make, pre-commit, Go, scc, Node, markdownlint-cli2, lychee, uv, Ruff and mypy.
 
 These tests carry the `network` marker. The first run downloads pre-commit, Go, scc, Node,
-markdownlint-cli2 and lychee into the default uv and pre-commit caches of the user. A Python
-project also downloads its dev group from PyPI. Later runs reuse the caches.
+markdownlint-cli2, lychee and conventional-pre-commit into the default uv and pre-commit caches of
+the user. A Python project also downloads its dev group from PyPI. Later runs reuse the caches.
 """
 
 import os
@@ -143,6 +143,33 @@ def test_a_commit_runs_the_length_hook_once_and_not_at_the_commit_msg_stage(
 
     assert commit.returncode == 0, commit.stdout + commit.stderr
     assert (commit.stdout + commit.stderr).count("file length") == 1
+
+
+@pytest.mark.network
+def test_a_commit_with_a_message_that_is_not_a_conventional_commit_fails(
+    project: Callable[[str], Project],
+) -> None:
+    repo = project("none")
+    repo.make("hooks")
+    repo.write("note.txt", "a note\n")
+    git(repo.root, "add", "note.txt")
+
+    def commit(message: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["git", "commit", "-q", "-m", message],
+            cwd=repo.root,
+            env={**os.environ, **GIT_ENV},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    bad = commit("add a note")
+    good = commit("docs: add a note")
+
+    assert bad.returncode != 0
+    assert "Conventional Commit" in bad.stdout + bad.stderr
+    assert good.returncode == 0, good.stdout + good.stderr
 
 
 @pytest.mark.network

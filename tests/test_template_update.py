@@ -13,6 +13,7 @@ COMMON_FILES = {
     ".copier-answers.yml",
     ".file-length-exempt",
     ".github/dependabot.yml",
+    ".github/workflows/pull-request.yml",
     ".github/workflows/shared.yml",
     ".markdownlint-cli2.yaml",
     ".pre-commit-config.yaml",

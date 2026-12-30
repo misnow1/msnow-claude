@@ -1,0 +1,29 @@
+name: Pull request title
+
+# Check that the title of a pull request is a Conventional Commit. A squash merge uses the title as
+# the commit title on the default branch.
+#
+# This is a separate workflow, because only this check runs on an edit. So a change to the
+# description does not run the code checks again.
+#
+# synchronize is here because a required check must report on each new head.
+#
+# There is no concurrency group. The sweep of Dependabot counts a cancelled check as not green. The
+# action reads the current title from the API, so a run that ends late judges the current title.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  pull-request-title:
+    name: pull-request-title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: amannn/action-semantic-pull-request@b0fd9c20aede61f407aa35cbbc880859a51ceac5 # v6.1.5
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
