@@ -73,6 +73,15 @@ The pre-commit config has the hook `conventional-pre-commit` at the `commit-msg`
 
 The hook runs without `--strict`, so a `fixup!` commit and a merge commit pass.
 
+## The live check
+
+On 2026-12-30 we ran the template with the answer `native` on a public scratch repo.
+
+- A bad title failed the check and blocked the merge. A rename passed it on the same head, and the shared checks did not run again.
+- A Dependabot patch pull request passed the title check and merged by itself.
+- We turned auto-merge on with the web button under a bad title, and then renamed the pull request. GitHub merged it with the old bad title.
+- With `gh pr merge --auto` and no `--subject`, GitHub stored no title, and the merge used the new one.
+
 ## Limits we accept
 
 - Dependabot cannot update the lychee version, its sums or the Node version. A change to the template moves them, and `copier update` carries the change to each repo.
@@ -86,13 +95,13 @@ The hook runs without `--strict`, so a `fixup!` commit and a merge commit pass.
 - The linter reads YAML front matter, HTML comments, inline HTML and entities such as `&amp;` as prose.
 - `ste-lint` checks the sum only at the download. A cached file that is damaged later can pass each doc. CI downloads the file again, and `pre-commit clean` removes the cache.
 - The exempt list parsing is in three scripts: `check-file-length`, `check-exempt-shrinks` and `check-prose`.
-- GitHub stores the squash title when someone turns auto-merge on, so a later rename may not reach the commit. A person can also edit the title in the merge box. The check sees neither.
+- The web button for auto-merge stores the title of the merge box. A later rename passes the check, but the stored title still reaches the default branch. A person can also edit that title. The check sees neither.
 - The title check runs for every author. A `Revert "…"` title from the GitHub button fails, so rename it to `revert: …`.
 - The hook and the title check differ. The hook accepts `Feat:`, limits the characters of a scope and needs a blank line before the body.
 - `git revert` and `git cherry-pick` skip the hook.
 - A Dependabot patch update of the hook or of the title action merges with no review. The hook runs on developer machines. The token of the action can only read pull requests.
 - pre-commit builds the hook with `pip`, and the build dependencies have no pin. This runs only on developer machines, never in CI.
-- The sweep may see an old failed title check next to a newer pass, and then it holds the pull request.
+- After a title check fails and then passes, the pull request keeps both results. The sweep reads each result, so it holds such a pull request.
 
 Changed by ADR 0012 on 2026-12-28: `ste-lint` downloads `ste-lint.py` from `andrewthetechie/andrew-skills` and not from this repo. A change to the `ste-lint.py` of the plugin no longer affects the check. An upstream change reaches the template repos only through a new pin. Nothing checks that the pin is the newest.
 
