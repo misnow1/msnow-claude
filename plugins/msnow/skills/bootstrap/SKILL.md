@@ -11,13 +11,20 @@ The template is `gh:misnow1/msnow-claude`. A plain Copier command picks its newe
 
 ## 1. Check the repo
 
-Read only. Do each check, and stop at the first failure with its reason.
+Read only. Run `git fetch`, and check the default branch on GitHub, because the fresh clone holds that branch. `BRANCH` is its name.
 
-- The repo has a GitHub remote.
-- The commits of the working folder are on the remote. Name each one that is not, because the fresh clone does not hold it, and ask the user.
-- A Python project has a committed `uv.lock` (`git ls-files uv.lock`). Without it, stop, name `uv.lock`, and offer to move the project to `uv` in a separate pull request.
-- A Python project has `ruff`, `mypy`, `pytest` and `pytest-cov` in its dev group, and at least one test.
-- A `.copier-answers.yml` names `gh:misnow1/msnow-claude` in `_src_path`. That repo takes the update path. A file that names another template stops the run. Ask the user.
+Stop with its reason when one of these is true:
+
+- The repo has no GitHub remote.
+- A Python project has no committed `uv.lock` (`git ls-tree origin/BRANCH uv.lock` prints nothing). Name `uv.lock`, and offer to move the project to `uv` in a separate pull request.
+- A `.copier-answers.yml` names another template than `gh:misnow1/msnow-claude` in `_src_path`. Ask the user.
+
+A repo with no `.copier-answers.yml` takes the first copy path. A file that names `gh:misnow1/msnow-claude` takes the update path.
+
+Tell the user about each of these, and ask how to go on:
+
+- Uncommitted changes, and commits that are not on the default branch. The fresh clone holds neither.
+- A Python project with no `ruff`, `mypy`, `pytest` or `pytest-cov` in its dev group, or with no test. Offer to add them on the bootstrap branch.
 
 Then read what the default branch requires: `gh api repos/OWNER/NAME/rulesets`, each ruleset by its id, and `gh api repos/OWNER/NAME/branches/BRANCH/protection`. A required check that no new workflow reports blocks the bootstrap pull request. Tell the user each such check now.
 
@@ -36,7 +43,7 @@ Then copy the notes that are specific to this repo from `CLAUDE.md` and `AGENTS.
 
 ## 4. Run Copier
 
-For a first copy:
+For a first copy, with the answers of step 2. A repo with no language passes `'languages=[]'`.
 
 ```sh
 uvx copier copy --defaults --overwrite --data 'languages=["python"]' --data automerge=native gh:misnow1/msnow-claude .
@@ -48,11 +55,13 @@ For an update, pass `--data` for each answer that changes:
 uvx copier update --defaults
 ```
 
+Done when `_commit` in `.copier-answers.yml` is `v0.2.0` or later. An older tag holds another layout.
+
 ## 5. Merge the project's lines back
 
 - After a copy, read `git diff` for each tracked file that Copier replaced, and put the lines of the project back.
 - After an update, resolve each conflict marker.
-- Move the settings of `[tool.ruff]` and `[tool.mypy]` from `pyproject.toml` into `ruff.toml` and `mypy.ini`. The new files hide the old tables.
+- Move the old settings of Ruff and mypy into `ruff.toml` and `mypy.ini`. They can be in `[tool.ruff]` or `[tool.mypy]` of `pyproject.toml`, in `.ruff.toml`, in `.mypy.ini` or in `setup.cfg`. Then delete the old table or file, because it overrides the new file or is hidden by it.
 - When both sides have a real claim, ask the user.
 
 Done when each removed line of the diff is back, moved, or dropped for a reason that you can state.
@@ -80,19 +89,19 @@ Done when both commands pass.
 ## 9. Review and open the pull request
 
 1. Commit with a Conventional Commit message.
-2. Run `/msnow:review`. The spec is the user's request, so give the spec reviewer its text in place of an issue number. When the user prefers an issue, file it after they approve it.
+2. Run `/msnow:review`. Give each reviewer the absolute path of the fresh clone and the base branch `BRANCH`. The spec is the user's request, so give the spec reviewer its text in place of an issue number. When the user prefers an issue, file it after they approve it.
 3. Push the branch, and open the pull request with the review result under Evidence.
 
-With `sweep`, tell the user to create the secret `PR_UPDATE_TOKEN`, and give the token rules of the section GitHub settings in `CONTRIBUTING.md`.
+With `sweep`, tell the user to create the secret `PR_UPDATE_TOKEN`. Give the token rules of the section GitHub settings in `CONTRIBUTING.md`.
+
+An update can change `REQUIRED_CHECKS` in `scripts/github-settings`. Then run the script from the update branch before the merge, as step 10 shows. Without this run, the ruleset waits for a check that no workflow reports.
 
 ## 10. After the merge
 
-The ruleset must name only checks that the default branch reports, so the settings wait for the merge. Run this from a clean copy of the default branch, and show the output:
+The ruleset must name only checks that the default branch reports, so the settings of a first copy wait for the merge. Run this from a clean copy of the default branch, and show the output:
 
 ```sh
 sh scripts/github-settings --dry-run --repo OWNER/NAME
 ```
 
 Run it without `--dry-run` only after the user approves. Then list the other rulesets of the repo, because their rules apply too.
-
-On an update that changes `REQUIRED_CHECKS`, run the script from the update branch before the merge, as `CONTRIBUTING.md` says.

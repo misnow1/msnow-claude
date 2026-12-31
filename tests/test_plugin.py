@@ -131,3 +131,23 @@ def test_the_bootstrap_skill_runs_the_settings_script_after_the_merge() -> None:
     skill = read_skill("bootstrap")
 
     assert skill.index("After the merge") < skill.index("scripts/github-settings --dry-run")
+
+
+def test_the_bootstrap_skill_checks_the_default_branch_and_the_applied_version() -> None:
+    skill = read_skill("bootstrap")
+
+    # The clone holds the default branch, so the checks read it and not the working folder.
+    assert "git ls-tree origin/BRANCH uv.lock" in skill
+    # Before the tag v0.2.0, a plain copy takes v0.1.0, which writes almost nothing.
+    assert "`v0.2.0` or later" in skill
+    # A project config file of the same tool overrides or hides the template file.
+    for name in ["`.ruff.toml`", "`.mypy.ini`", "`setup.cfg`"]:
+        assert name in skill
+
+
+def test_the_bootstrap_skill_runs_the_checks_script_of_an_update_before_the_merge() -> None:
+    skill = read_skill("bootstrap")
+
+    assert skill.index("`REQUIRED_CHECKS`") < skill.index("## 10. After the merge")
+    # The reviewers start in the session folder, so they need the path of the clone.
+    assert "absolute path of the fresh clone" in skill
