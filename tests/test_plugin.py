@@ -96,3 +96,38 @@ def test_the_plugin_holds_no_unslop() -> None:
     assert [p for p in skills if p.parent.name == "unslop"] == []
     assert [p for p in skills if "name: unslop\n" in p.read_text()] == []
     assert list(PLUGIN.rglob("ste-lint.py")) == []
+
+
+def read_skill(name: str) -> str:
+    text = (PLUGIN / "skills" / name / "SKILL.md").read_text()
+    assert text.startswith(f"---\nname: {name}\n")
+    return text
+
+
+def test_the_bootstrap_skill_runs_copier_without_a_ref() -> None:
+    skill = read_skill("bootstrap")
+
+    assert "uvx copier copy --defaults --overwrite" in skill
+    assert "gh:misnow1/msnow-claude" in skill
+    assert "uvx copier update --defaults" in skill
+    # The default ref is the newest tag. A ref in the skill would pin an old or unreleased layout.
+    assert "--vcs-ref" not in skill
+
+
+def test_the_bootstrap_skill_guards_the_user_files_and_the_project() -> None:
+    skill = read_skill("bootstrap")
+
+    # Copier overwrites and deletes files in place, so it never runs in the user's folder.
+    assert "fresh clone" in skill
+    assert "git check-ignore --no-index" in skill
+    assert "`uv.lock`" in skill
+    assert "`[tool.ruff]`" in skill
+    assert "`[tool.mypy]`" in skill
+    assert "`PR_UPDATE_TOKEN`" in skill
+    assert "/msnow:review" in skill
+
+
+def test_the_bootstrap_skill_runs_the_settings_script_after_the_merge() -> None:
+    skill = read_skill("bootstrap")
+
+    assert skill.index("After the merge") < skill.index("scripts/github-settings --dry-run")

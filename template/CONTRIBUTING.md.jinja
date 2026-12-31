@@ -78,13 +78,13 @@ The workflow `automerge.yml` merges Dependabot pull requests with a secret that 
 
 ## Update from the template
 
-Commit your changes first, because Copier stops when the repo has uncommitted changes. Then run this command:
+Copier overwrites and deletes files with no check for ignored files, so run it in a fresh clone. Commit your changes first, because Copier stops when the repo has uncommitted changes. Then run this command:
 
 ```text
-uvx copier update --vcs-ref HEAD --defaults
+uvx copier update --defaults
 ```
 
-Use `--vcs-ref HEAD` until the template has a version tag that is newer than your last update. Without it, Copier stops with a downgrade error. Review the result, and commit it in a pull request.
+The command picks the newest version tag of the template. Review the result, and commit it in a pull request.
 
 ## Add a language
 
@@ -106,7 +106,7 @@ Use these steps to add Python to a repo. The checks of a new language are not re
 3. Add at least one test. pytest fails when it finds no test, and `python-test` is a required check.
 4. Run `uv lock`.
 5. Commit.
-6. Run `uvx copier update --vcs-ref HEAD --defaults --data 'languages=["python"]'`.
+6. Run `uvx copier update --defaults --data 'languages=["python"]'`.
 7. Run `make check`. CI runs `python-test`, because `make check` does not.
 8. Before the merge, run `sh scripts/github-settings --dry-run --repo OWNER/NAME` from the update branch. Then run it without `--dry-run`. A change to GitHub settings needs the user. If you close the pull request without a merge, run the script again from the default branch.
 

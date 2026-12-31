@@ -6,6 +6,7 @@ import copier
 import pytest
 import yaml
 from conftest import REPO_ROOT, FixtureTemplate, commit_all, git, make_repo, render
+from copier.errors import UserMessageError
 from pipeline_support import ANY_LANGUAGE_FILES, PYTHON_FILES
 
 COMMON_FILES = {
@@ -132,3 +133,23 @@ def test_a_second_update_changes_nothing(released: FixtureTemplate, tmp_path: Pa
     copier.run_update(target, defaults=True, overwrite=True, quiet=True)
 
     assert git(target, "status", "--porcelain") == ""
+
+
+def test_a_plain_update_from_a_head_render_needs_a_tag_newer_than_v0_1_0(
+    released: FixtureTemplate, tmp_path: Path
+) -> None:
+    for number in (1, 2):
+        commit_all(released.path, f"feat: change {number}")
+    target = make_repo(tmp_path / "repo")
+    render(released.path, target, ["python"])
+    commit_all(target, "chore: render the template")
+
+    # HEAD is two commits past v0.1.0, so the newest tag is older than the render.
+    with pytest.raises(UserMessageError, match="downgrading"):
+        copier.run_update(target, defaults=True, overwrite=True, quiet=True)
+
+    released.release("v0.2.0")
+    copier.run_update(target, defaults=True, overwrite=True, quiet=True)
+
+    answers = yaml.safe_load((target / ".copier-answers.yml").read_text())
+    assert answers["_commit"] == "v0.2.0"
