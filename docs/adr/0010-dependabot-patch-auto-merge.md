@@ -74,3 +74,5 @@ We ran the template on two scratch repos, one public with the answer `native` an
 Changed by ADR 0011 on 2026-12-26: the pre-commit config now has a hook from a remote repo, `markdownlint-cli2`. So the `pre-commit` ecosystem finds it, and a patch update of it merges with no review. The hook runs on developer machines through `make check`.
 
 Changed by ticket #55 on 2026-12-27: the sweep also runs after the workflow `File length`. The `workflows:` list names a workflow that a repo may not have, as it already does for `Python checks`. A trigger on a workflow that does not exist never fires.
+
+Changed by ADR 0011 on 2026-12-30: the sweep also runs after the workflow `Pull request title`. The pre-commit config now has the `conventional-pre-commit` hook, and a patch update of it merges with no review.

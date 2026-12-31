@@ -46,12 +46,13 @@ def rendered_repo(
 
 # The checks that the ruleset requires, for each set of languages.
 REQUIRED_CHECKS = {
-    "none": ["markdownlint", "links", "prose"],
+    "none": ["markdownlint", "links", "prose", "pull-request-title"],
     "python": [
         "file-length",
         "markdownlint",
         "links",
         "prose",
+        "pull-request-title",
         "python-lint",
         "python-typecheck",
         "python-test",

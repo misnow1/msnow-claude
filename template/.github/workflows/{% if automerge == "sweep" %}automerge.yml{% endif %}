@@ -22,7 +22,7 @@ name: automerge
 on:
   # Sweep when a check workflow finishes. The workflow that finishes last makes the pull request green.
   workflow_run:
-    workflows: [Shared checks, File length, Python checks]
+    workflows: [Shared checks, File length, Python checks, Pull request title]
     types: [completed]
   # The schedule merges a pull request that no workflow_run event merged.
   schedule:

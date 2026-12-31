@@ -291,3 +291,38 @@ def test_the_template_has_no_raw_claude_or_agents_md() -> None:
     raw = [p for p in (REPO_ROOT / "template").rglob("*") if p.name in {"CLAUDE.md", "AGENTS.md"}]
 
     assert raw == []
+
+
+def test_contributing_tells_each_clone_to_install_the_hooks(rendered: Rendered) -> None:
+    intro = rendered.text("CONTRIBUTING.md").split("\n## ", 1)[0]
+
+    assert "`make hooks`" in intro
+    assert "once in each clone" in intro
+
+
+def test_the_workflow_section_enforces_the_title_and_states_the_commit_rule(
+    rendered: Rendered,
+) -> None:
+    workflow = section(rendered.text("CONTRIBUTING.md"), "Workflow")
+    items = [line for line in workflow.splitlines() if line.startswith("- ")]
+
+    (title_rule,) = [line for line in items if "title" in line and "Conventional Commit" in line]
+    (commit_rule,) = [line for line in items if "commit message" in line]
+    (rename_rule,) = [line for line in items if "auto-merge off and on" in line]
+
+    assert "**(enforced)**" in title_rule
+    # CI does not read the commits, so only the hook checks this rule.
+    assert "**(enforced)**" not in commit_rule
+    assert "Conventional Commit" in commit_rule
+    assert "`git commit`" in commit_rule
+    assert "rename" in rename_rule
+
+
+def test_the_writing_section_requires_evidence_and_a_link_for_a_claim(rendered: Rendered) -> None:
+    writing = section(rendered.text("CONTRIBUTING.md"), "Writing")
+
+    (rule,) = [line for line in writing.splitlines() if "evidence" in line]
+
+    assert "Support each claim with evidence" in rule
+    assert "Link to the source of the claim." in rule
+    assert "did not check" in rule

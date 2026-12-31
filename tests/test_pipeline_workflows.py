@@ -13,6 +13,7 @@ from pipeline_support import (
     REQUIRED_CHECKS,
     rendered_repo,
     required_checks,
+    triggers_of,
     workflow_problems,
 )
 
@@ -208,7 +209,7 @@ def test_the_generated_workflows_follow_the_rules_for_the_required_checks(
     assert required == REQUIRED_CHECKS[name]
     assert workflow_problems(files, required) == []
     # The other way round: a job that the ruleset does not require is on the list of exceptions.
-    # A new job, for example from #38, then fails here until the script requires it.
+    # A new job then fails here until the script requires it.
     jobs = {
         job.get("name", job_id)
         for text in files.values()
@@ -293,6 +294,44 @@ def test_only_the_prose_job_of_the_shared_workflow_fetches_the_history() -> None
     for name, job in jobs.items():
         (checkout,) = [s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout@")]
         assert ("fetch-depth" in checkout["with"]) == (name == "prose")
+
+
+TITLE_WORKFLOW = "pull-request.yml"
+
+
+def test_the_title_workflow_runs_on_a_title_edit_and_on_each_new_head() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / TITLE_WORKFLOW).read_text())
+
+    assert triggers_of(workflow) == {
+        "pull_request": {"types": ["opened", "edited", "synchronize", "reopened"]}
+    }
+
+
+def test_the_title_job_can_only_read_pull_requests_and_runs_no_code_of_one() -> None:
+    workflow = yaml.safe_load((WORKFLOWS / TITLE_WORKFLOW).read_text())
+
+    assert workflow["name"] == "Pull request title"
+    assert workflow["permissions"] == {"pull-requests": "read"}
+    # A cancelled check is not green for the sweep, so no run cancels another.
+    assert "concurrency" not in workflow
+    ((job_id, job),) = workflow["jobs"].items()
+    assert job_id == job["name"] == "pull-request-title"
+    assert isinstance(job["timeout-minutes"], int)
+    (step,) = job["steps"]  # no checkout
+    assert step["uses"].startswith("amannn/action-semantic-pull-request@")
+    assert step["env"] == {"GITHUB_TOKEN": "${{ secrets.GITHUB_TOKEN }}"}
+    assert "with" not in step  # the default types are the ones of the commit-msg hook
+
+
+def test_only_the_title_workflow_runs_on_an_edit_of_a_pull_request() -> None:
+    # An edit of the description must not run the code checks again.
+    edited = []
+    for path in sorted(WORKFLOWS.iterdir()):
+        pull_request = triggers_of(yaml.safe_load(path.read_text())).get("pull_request") or {}
+        if "edited" in pull_request.get("types", []):
+            edited.append(path.name)
+
+    assert edited == [TITLE_WORKFLOW]
 
 
 PYTHON_JOBS = ["python-audit", "python-lint", "python-test", "python-typecheck"]

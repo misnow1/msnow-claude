@@ -10,6 +10,8 @@ Install these tools before you start:
 - Docker, for `make python-test`.
 {%- endif %}
 
+Run `make hooks` once in each clone. It installs the git hooks that check your changes and your commit messages.
+
 The settings in `.claude/settings.json` enable two Claude Code plugins. A plugin does not load until you install it on your machine. Install both once for each clone:
 
 1. Start Claude Code in the repo, and accept the folder trust dialog. Wait until the session finishes loading. Claude Code then adds the two marketplaces in the background.
@@ -37,7 +39,9 @@ Confirm the install when the command asks. If it then offers the `find-skills` s
 - Keep refactors and behaviour changes in separate pull requests.
 - A ticket can take more than one pull request. Put `Closes #N` only in the pull request that meets the ticket. In the others, write `Part of #N`.
 - Write no closing keyword near a number that the pull request does not close. GitHub reads the keyword even after "does not".
-- Write the title as a Conventional Commit, because a squash merge uses it as the commit title.
+- Write the title as a Conventional Commit, because a squash merge uses it as the commit title **(enforced)**.
+- Write each commit message as a Conventional Commit. The `commit-msg` hook checks the message of `git commit`. CI does not check it.
+- After you rename a pull request that has auto-merge on, turn auto-merge off and on again. The web button stores the title when you turn auto-merge on.
 - Write the body with `/mattpocock-skills:pr`.
 - Report an unrelated problem, and offer to file it. Do not fix it in the same pull request.
 - An agent merges only when the user asks.
@@ -140,6 +144,7 @@ Write docs, comments, commits, pull requests and issues in Simplified Technical 
 - Put one idea in each sentence. Use the active voice.
 - Use one word for one thing. Use the terms of this project.
 - Do not use contractions or dashes between clauses.
+- Support each claim with evidence, such as a command and its output or a test. Link to the source of the claim. Say when you did not check a claim.
 - Do not write a bare URL. Use a link, angle brackets or code **(enforced)**.
 - Each relative link points to a file that exists **(enforced)**.
 
