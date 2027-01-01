@@ -1,0 +1,6 @@
+# Changes here will be overwritten by Copier. Do not edit by hand.
+_commit: v0.2.0
+_src_path: gh:misnow1/msnow-claude
+automerge: native
+languages:
+- python

@@ -32,3 +32,5 @@ Ruff reads `ruff.toml` before `[tool.ruff]` in `pyproject.toml`. mypy reads `myp
 - The pre-commit hooks run the Make targets on the whole working tree. A new file that git does not track and does not ignore can fail a commit that does not include it. `make length` does the same, as ADR 0005 says.
 - Copier makes an empty `make/` folder in a repo with no language, because the file name inside it renders to nothing. git does not track an empty folder.
 - The image `ghcr.io/astral-sh/uv` has a tag and a digest. The tag lets Dependabot follow the image. The digest pins it. Changed by ADR 0010 on 2026-12-26: Dependabot ignores each version update of this image, so uv moves only through `copier update`. Dependabot still refreshes the digest of the same tag.
+
+Changed by ticket #39 on 2026-12-31: this repo uses the template. `make python-test` replaces its `make test`.

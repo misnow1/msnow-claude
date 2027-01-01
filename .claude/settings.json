@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "model": "opusplan",
+  "autoMemoryEnabled": false,
+  "extraKnownMarketplaces": {
+    "msnow-claude": {
+      "source": { "source": "github", "repo": "misnow1/msnow-claude" }
+    },
+    "mattpocock": {
+      "source": {
+        "source": "github",
+        "repo": "mattpocock/skills",
+        "ref": "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "msnow@msnow-claude": true,
+    "mattpocock-skills@mattpocock": true
+  }
+}

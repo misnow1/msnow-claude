@@ -2,6 +2,8 @@
 
 Development standards for my repos. The repo holds a Copier template in `template/` and a Claude Code plugin in `plugins/msnow/`. Issue #33 is the spec, and `docs/adr/0006-plugin-and-plain-template.md` records the decision.
 
+This repo also uses its own template. `CONTRIBUTING.md` holds its rules, and `make check` runs the static checks. `make python-test` runs the tests in Docker.
+
 To apply the template to a repo, run `/msnow:bootstrap` in Claude Code. The skill works in a fresh clone, merges the files that the project already has, reviews the diff and opens the pull request. Or render the template by hand:
 
 ```sh

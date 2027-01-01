@@ -1,0 +1,250 @@
+#!/bin/sh
+# Set the GitHub settings of a repo: the merge method, the labels, the security settings and the
+# ruleset of the default branch.
+#
+# Usage: github-settings [--dry-run] [--repo OWNER/NAME]
+#
+# The repo comes from --repo or from GH_REPO. The script never guesses it, because `gh` can pick
+# the `upstream` remote of a fork.
+#
+# The script owns the ruleset default-branch and replaces its rules on each run. Put your own
+# rules in a ruleset with another name.
+#
+# A second run changes nothing. With --dry-run the script prints each call and runs no gh command.
+# A 403 or a 422 on a setting that the GitHub plan does not allow is reported and skipped.
+#
+# Run it again after an update that changes REQUIRED_CHECKS, because the ruleset names those checks.
+# Run it from the update branch before the merge, so the ruleset never waits for a check that no
+# workflow reports.
+# The automerge answer native comes from the Copier answers of the repo.
+
+AUTOMERGE=native
+# The checks that the ruleset requires. Each one is the name of a job in .github/workflows.
+REQUIRED_CHECKS="file-length markdownlint links prose pull-request-title python-lint python-typecheck python-test"
+LABELS="needs-triage needs-info ready-for-agent ready-for-human wontfix"
+# The ID of GitHub Actions. Only that app can post a required check.
+ACTIONS_APP_ID=15368
+RULESET_NAME=default-branch
+
+usage() {
+    echo "usage: github-settings [--dry-run] [--repo OWNER/NAME]" >&2
+    exit 2
+}
+
+dry=0
+repo=${GH_REPO-}
+while [ $# -gt 0 ]; do
+    case $1 in
+        --dry-run) dry=1 ;;
+        --repo)
+            [ $# -ge 2 ] || usage
+            repo=$2
+            shift
+            ;;
+        *) usage ;;
+    esac
+    shift
+done
+
+if [ -z "$repo" ]; then
+    echo "no repo: give --repo OWNER/NAME or set GH_REPO" >&2
+    usage
+fi
+# One slash, only the characters of an owner and a name, and no dot at the start of a part.
+case $repo in
+    */*/* | /* | */ | .*/* | */.* | *..* | *[!A-Za-z0-9_./-]*) usage ;;
+    */*) ;;
+    *) usage ;;
+esac
+
+errfile=$(mktemp) || exit 1
+trap 'rm -f "$errfile"' EXIT
+echo "repo: $repo"
+
+out=
+err=
+auto_merge_off=0
+
+# A 403 counts as a plan limit only when GitHub says so. A rate limit or a missing permission also
+# answers 403, and the script must stop for those.
+plan_limit() {
+    case $err in
+        *"Upgrade to GitHub"* | *"make this repository public"*) return 0 ;;
+    esac
+    return 1
+}
+
+# call METHOD PATH [BODY]: send one request. Without a body, none is sent.
+# It returns 0 on success and 1 for an unknown failure. It returns 3 for HTTP 403, 4 for a 422 with
+# already_exists, and 5 for any other 422. The last error text is in $err, and the output in $out.
+call() {
+    if [ "$dry" = 1 ]; then
+        printf '%s %s\n' "$1" "$2"
+        [ -z "${3-}" ] || printf '  %s\n' "$3"
+        return 0
+    fi
+    if [ -n "${3-}" ]; then
+        out=$(printf '%s' "$3" | gh api -X "$1" "$2" --input - 2>"$errfile")
+    else
+        out=$(gh api -X "$1" "$2" 2>"$errfile")
+    fi
+    code=$?
+    [ "$code" -eq 0 ] && return 0
+    err=$(cat "$errfile")
+    case $err in
+        *"(HTTP 403)"*)
+            plan_limit && return 3
+            return 1
+            ;;
+        *"(HTTP 422)"*)
+            case $out in
+                *already_exists*) return 4 ;;
+            esac
+            return 5
+            ;;
+    esac
+    return 1
+}
+
+# read_api PATH [FLAGS]: a GET with no body. It returns 0 on success, 3 for HTTP 403, and 1 for any
+# other failure.
+read_api() {
+    if [ "$dry" = 1 ]; then
+        printf 'GET %s (read, not run)\n' "$1"
+        out=
+        return 0
+    fi
+    if out=$(gh api "$@" 2>"$errfile"); then
+        return 0
+    fi
+    err=$(cat "$errfile")
+    case $err in
+        *"(HTTP 403)"*) plan_limit && return 3 ;;
+    esac
+    return 1
+}
+
+fatal() {
+    echo "error: $1: $err" >&2
+    [ -z "$out" ] || echo "$out" >&2
+    exit 1
+}
+
+# must METHOD PATH [BODY]: a call that has to work.
+must() {
+    call "$@"
+    code=$?
+    [ "$code" -eq 0 ] || fatal "$1 $2"
+}
+
+# feature NAME METHOD PATH [BODY]: a setting that the plan may not allow.
+feature() {
+    name=$1
+    shift
+    call "$@"
+    case $? in
+        0) ;;
+        3 | 5) echo "skipped: $name, the GitHub plan does not allow it" ;;
+        *) fatal "$1 $2" ;;
+    esac
+}
+
+# --- Merge method, branch deletion and auto-merge ---
+
+must PATCH "repos/$repo" '{"allow_squash_merge":true,"allow_merge_commit":false,"allow_rebase_merge":false,"squash_merge_commit_title":"PR_TITLE","squash_merge_commit_message":"PR_BODY","delete_branch_on_merge":true}'
+
+# A plan that does not allow auto-merge may refuse the call or ignore it. So read the setting back.
+call PATCH "repos/$repo" '{"allow_auto_merge":true}'
+case $? in
+    0) ;;
+    3 | 5) echo "allow_auto_merge: the GitHub plan does not allow it" ;;
+    *) fatal "PATCH repos/$repo" ;;
+esac
+read_api "repos/$repo" --jq .allow_auto_merge || fatal "GET repos/$repo"
+if [ "$dry" = 0 ] && [ "$out" != true ]; then
+    echo "allow_auto_merge is off. GitHub auto-merge is not available on this repo."
+    auto_merge_off=1
+fi
+
+# --- Labels ---
+
+label_spec() {
+    case $1 in
+        needs-triage) echo 'fbca04|Maintainer needs to evaluate this issue' ;;
+        needs-info) echo 'd876e3|Waiting on reporter for more information' ;;
+        ready-for-agent) echo '0e8a16|Fully specified, ready for an AFK agent' ;;
+        ready-for-human) echo '1d76db|Requires human implementation' ;;
+        wontfix) echo 'ffffff|Will not be actioned' ;;
+    esac
+}
+
+for label in $LABELS; do
+    spec=$(label_spec "$label")
+    color=${spec%%|*}
+    description=${spec#*|}
+    call POST "repos/$repo/labels" "{\"name\":\"$label\",\"color\":\"$color\",\"description\":\"$description\"}"
+    case $? in
+        0) ;;
+        4) must PATCH "repos/$repo/labels/$label" "{\"color\":\"$color\",\"description\":\"$description\"}" ;;
+        *) fatal "POST repos/$repo/labels" ;;
+    esac
+done
+
+# --- Security settings ---
+
+feature vulnerability-alerts PUT "repos/$repo/vulnerability-alerts"
+feature automated-security-fixes PUT "repos/$repo/automated-security-fixes"
+feature secret-scanning PATCH "repos/$repo" '{"security_and_analysis":{"secret_scanning":{"status":"enabled"}}}'
+feature push-protection PATCH "repos/$repo" '{"security_and_analysis":{"secret_scanning_push_protection":{"status":"enabled"}}}'
+
+# --- Ruleset of the default branch ---
+
+ruleset_body() {
+    checks=
+    for check in $REQUIRED_CHECKS; do
+        checks="$checks${checks:+,}{\"context\":\"$check\",\"integration_id\":$ACTIONS_APP_ID}"
+    done
+    printf '%s' '{"name":"'"$RULESET_NAME"'","target":"branch","enforcement":"active","conditions":{"ref_name":{"include":["~DEFAULT_BRANCH"],"exclude":[]}},"bypass_actors":[{"actor_id":5,"actor_type":"RepositoryRole","bypass_mode":"pull_request"}],"rules":[{"type":"deletion"},{"type":"non_fast_forward"},{"type":"pull_request","parameters":{"required_approving_review_count":0,"dismiss_stale_reviews_on_push":false,"require_code_owner_review":false,"require_last_push_approval":false,"required_review_thread_resolution":false,"allowed_merge_methods":["squash"]}},{"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,"required_status_checks":['"$checks"']}}]}'
+}
+
+# A plan with no rulesets answers 403. Native auto-merge needs a ruleset, so it cannot work then.
+ruleset_not_allowed() {
+    if [ "$AUTOMERGE" = native ]; then
+        echo "error: the GitHub plan does not allow a ruleset on this repo, and native auto-merge needs one." >&2
+        echo "Run copier update, answer sweep to the question automerge, and run this script again." >&2
+        exit 1
+    fi
+    echo "skipped: ruleset, the GitHub plan does not allow it"
+}
+
+body=$(ruleset_body)
+if [ "$dry" = 1 ]; then
+    read_api "repos/$repo/rulesets?includes_parents=false"
+    printf 'POST repos/%s/rulesets, or PUT repos/%s/rulesets/<id> when "%s" exists\n  %s\n' \
+        "$repo" "$repo" "$RULESET_NAME" "$body"
+else
+    read_api "repos/$repo/rulesets?includes_parents=false" --paginate \
+        --jq ".[] | select(.name == \"$RULESET_NAME\") | .id"
+    code=$?
+    ruleset_id=$(printf '%s\n' "$out" | sed -n 1p)
+    case $code in
+        0)
+            if [ -n "$ruleset_id" ]; then
+                call PUT "repos/$repo/rulesets/$ruleset_id" "$body"
+            else
+                call POST "repos/$repo/rulesets" "$body"
+            fi
+            code=$?
+            ;;
+    esac
+    case $code in
+        0) ;;
+        3) ruleset_not_allowed ;;
+        *) fatal "ruleset of $repo" ;;
+    esac
+fi
+
+if [ "$auto_merge_off" = 1 ] && [ "$AUTOMERGE" = native ]; then
+    echo "error: native auto-merge needs allow_auto_merge. Run copier update and answer sweep to the question automerge." >&2
+    exit 1
+fi
