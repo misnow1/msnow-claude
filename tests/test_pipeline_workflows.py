@@ -10,7 +10,7 @@ from conftest import REPO_ROOT, FixtureTemplate
 from pipeline_support import (
     LANGUAGE_SETS,
     NOT_REQUIRED,
-    REQUIRED_CHECKS,
+    expected_checks,
     rendered_repo,
     required_checks,
     triggers_of,
@@ -206,7 +206,7 @@ def test_the_generated_workflows_follow_the_rules_for_the_required_checks(
     # The ruleset of the settings script names the required checks. Each one must be a job.
     required = required_checks(target)
 
-    assert required == REQUIRED_CHECKS[name]
+    assert required == expected_checks(name, automerge)
     assert workflow_problems(files, required) == []
     # The other way round: a job that the ruleset does not require is on the list of exceptions.
     # A new job then fails here until the script requires it.
@@ -215,7 +215,7 @@ def test_the_generated_workflows_follow_the_rules_for_the_required_checks(
         for text in files.values()
         for job_id, job in yaml.safe_load(text)["jobs"].items()
     }
-    assert jobs - NOT_REQUIRED == set(required)
+    assert jobs - NOT_REQUIRED[automerge] == set(required)
 
 
 WORKFLOWS = REPO_ROOT / "template" / ".github" / "workflows"

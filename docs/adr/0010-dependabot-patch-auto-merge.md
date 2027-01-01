@@ -23,7 +23,10 @@ It amends ADR 0007. That ADR says that the tag of the uv image lets Dependabot f
 - Both jobs need `contents: write` and `pull-requests: write`. The guard turns auto-merge off for a held pull request. The workflow has `contents: read`, and each job adds the rest.
 - `gh pr merge --auto` merges a clean pull request at once. So the `auto-merge` job first reads `rules/branches/<base>`. When no rule requires a status check, it holds the pull request. This covers a repo where nobody has run `scripts/github-settings` yet.
 - The job passes `--match-head-commit`, with the commit that the metadata step read. A newer head does not inherit the decision.
-- A held pull request gets `gh pr merge --disable-auto`. A last step with `if: failure()` in each job does the same. GitHub keeps auto-merge on when Dependabot pushes a new head. So the guard of the new head must turn it off. This is a race with the required checks, and we accept it for now (see "Limits we accept").
+- A held pull request gets `gh pr merge --disable-auto`. A last step with `if: failure()` in each job does the same. GitHub keeps auto-merge on when Dependabot pushes a new head. So the guard of the new head must turn it off.
+- The ruleset requires the `guard` check. So a new head cannot merge until the guard has turned auto-merge off. The `guard` job has no job-level `if`, because GitHub counts a skipped job as a success. For a pull request of a person it sets `safe` to `false` and passes with no call.
+- A hold that turns auto-merge off passes the guard, so a person can merge the held pull request. The guard fails when `gh pr merge --disable-auto` fails on a hold. It also fails when it cannot read the head, the commits or the files. A guard that cannot read the pull request must not pass. A person then runs the job again.
+- A repo that changes its answer from `sweep` to `native` has open pull requests with no `guard` check. Each one waits until a new push or a reopen.
 - The merge uses `GITHUB_TOKEN`. GitHub does not start the push workflows for a push by that token. So the push to the default branch has no CI run of its own. We accept this, because the pull request already passed the same checks.
 
 ## The sweep path
@@ -55,7 +58,7 @@ It amends ADR 0007. That ADR says that the tag of the uv image lets Dependabot f
 ## Limits we accept
 
 - A digest refresh of the uv image has no update type. The workflows hold it, and a person merges it.
-- The guard of the native path turns auto-merge off only after the new head starts. The required checks run in the same time. A required check for the guard would close this gap, but it also needs a change to the settings script. A person must review the change, so we left it out.
+- The `auto-merge` job holds a head with an update that is not a patch. It runs after the guard, and a failed `--disable-auto` there does not fail a check. So a pull request with auto-merge on, whose new head gains a minor update, can merge first. This can happen when the guard is the last required check to finish.
 - The sweep needs a token that expires. Someone must create a new one before the date.
 - The `workflow_run` trigger may not give the secret to a run that a Dependabot pull request caused. The live check did not settle this. The schedule still sweeps every six hours.
 - The sweep reads the first 100 open pull requests of the default branch.
@@ -76,3 +79,5 @@ Changed by ADR 0011 on 2026-12-26: the pre-commit config now has a hook from a r
 Changed by ticket #55 on 2026-12-27: the sweep also runs after the workflow `File length`. The `workflows:` list names a workflow that a repo may not have, as it already does for `Python checks`. A trigger on a workflow that does not exist never fires.
 
 Changed by ADR 0011 on 2026-12-30: the sweep also runs after the workflow `Pull request title`. The pre-commit config now has the `conventional-pre-commit` hook, and a patch update of it merges with no review.
+
+Changed by ticket #51 on 2027-01-01: the ruleset requires the `guard` check for the answer `native`. The `guard` job lost its job-level `if`, and its hold no longer ignores a failed `--disable-auto`.

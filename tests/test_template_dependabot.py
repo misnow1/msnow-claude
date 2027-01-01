@@ -246,7 +246,12 @@ def test_each_native_job_has_a_timeout_and_the_permissions_that_it_needs(
     for job in jobs.values():
         assert job["timeout-minutes"] == 5
         assert job["permissions"] == {"contents": "write", "pull-requests": "write"}
-    assert jobs["guard"]["if"] == "github.event.pull_request.user.login == 'dependabot[bot]'"
+    # The ruleset requires the guard. GitHub counts a skipped job as a success, so it has no `if`.
+    assert "if" not in jobs["guard"]
+    # The author of the pull request, not `github.actor`. A person who pushes to a Dependabot pull
+    # request must not skip the hold.
+    env = jobs["guard"]["steps"][0]["env"]
+    assert env["AUTHOR"] == "${{ github.event.pull_request.user.login }}"
     assert "github.event.pull_request.number" in jobs["auto-merge"]["concurrency"]["group"]
 
 

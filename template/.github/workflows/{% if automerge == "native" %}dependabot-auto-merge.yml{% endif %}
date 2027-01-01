@@ -10,6 +10,10 @@ name: Dependabot auto-merge
 # job stops that. It uses no action, it holds each pull request that changes this workflow or the
 # rule script, and the write job needs it (needs: guard). It also holds a pull request with a
 # commit of a person, because the metadata step reads the first commit only.
+#
+# The ruleset requires the guard check, so auto-merge cannot merge a new head before the guard has
+# turned it off. GitHub counts a skipped job as a success, so the guard has no job-level `if`. It
+# passes a pull request of a person at once.
 
 on:
   pull_request:
@@ -22,14 +26,13 @@ jobs:
     name: guard
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
     permissions:
       contents: write
       pull-requests: write
     outputs:
       safe: ${{ steps.files.outputs.safe }}
     steps:
-      - name: Check that the pull request leaves the auto-merge files alone
+      - name: Decide whether the pull request is safe to merge
         id: files
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -37,8 +40,14 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
           PR_URL: ${{ github.event.pull_request.html_url }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           set -eu
+          # A person merges their own pull request. The token of a fork cannot write, so no call.
+          if [ "$AUTHOR" != "dependabot[bot]" ]; then
+              echo "safe=false" >> "$GITHUB_OUTPUT"
+              exit 0
+          fi
           safe=true
           # The files and the commits must be those of the head that started this run.
           head=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .head.sha)
@@ -72,8 +81,9 @@ jobs:
           done <<EOT
           $files
           EOT
+          # A hold that cannot turn auto-merge off fails this required check.
           if [ "$safe" = false ]; then
-              gh pr merge --disable-auto "$PR_URL" || true
+              gh pr merge --disable-auto "$PR_URL"
           fi
           echo "safe=$safe" >> "$GITHUB_OUTPUT"
 

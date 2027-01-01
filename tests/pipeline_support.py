@@ -44,8 +44,8 @@ def rendered_repo(
     return target
 
 
-# The checks that the ruleset requires, for each set of languages.
-REQUIRED_CHECKS = {
+# The checks that the ruleset requires for both answers to `automerge`, for each set of languages.
+BASE_CHECKS = {
     "none": ["markdownlint", "links", "prose", "pull-request-title"],
     "python": [
         "file-length",
@@ -60,11 +60,18 @@ REQUIRED_CHECKS = {
 }
 
 
+def expected_checks(name: str, automerge: str) -> list[str]:
+    """The checks that the ruleset requires. With `native`, auto-merge must wait for the guard."""
+    return BASE_CHECKS[name] + (["guard"] if automerge == "native" else [])
+
+
 # The jobs that the ruleset leaves out on purpose, and why.
 # - python-audit can fail with no change in the pull request. It would block each merge (ADR 0009).
-# - guard, auto-merge and sweep run on Dependabot pull requests only. Other pull requests get no
-#   check from them.
-NOT_REQUIRED = {"python-audit", "guard", "auto-merge", "sweep"}
+# - auto-merge and sweep do work for Dependabot pull requests only. Their result gates nothing.
+NOT_REQUIRED = {
+    "native": {"python-audit", "auto-merge"},
+    "sweep": {"python-audit", "sweep"},
+}
 
 
 def required_checks(target: Path) -> list[str]:

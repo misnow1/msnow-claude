@@ -154,7 +154,7 @@ def test_the_step_after_a_failure_turns_auto_merge_off(native: Workflow) -> None
 
 # --- Native guard: hold a pull request that changes the auto-merge files ---
 
-GUARD = "Check that the pull request leaves the auto-merge files alone"
+GUARD = "Decide whether the pull request is safe to merge"
 WORKFLOW_FILE = ".github/workflows/dependabot-auto-merge.yml"
 RULE_FILE = "scripts/dependabot-patch-only"
 
@@ -168,13 +168,14 @@ def guard(
     *files: dict[str, str],
     commits: list[dict[str, Any]] | None = None,
     head: str = "abc",
+    author: str = BOT,
 ) -> subprocess.CompletedProcess[str]:
     workflow.gh.set_state(
         pr_files={"5": list(files)},
         commits={"5": commits if commits is not None else [PATCH_COMMIT]},
         pulls={"5": {"head": {"sha": head}}},
     )
-    return workflow.run(GUARD, GH_TOKEN="t", NUMBER="5", PR_URL=URL, HEAD_SHA="abc")
+    return workflow.run(GUARD, GH_TOKEN="t", NUMBER="5", PR_URL=URL, HEAD_SHA="abc", AUTHOR=author)
 
 
 def verdict(workflow: Workflow) -> str:
@@ -242,9 +243,30 @@ def test_a_failed_file_list_fails_the_guard_and_writes_no_verdict(native: Workfl
     native.gh.set_state(commits={"5": [PATCH_COMMIT]}, pulls={"5": {"head": {"sha": "abc"}}})
     native.gh.fail("GET", "repos/o/r/pulls/5/files", 500, "boom")
 
-    result = native.run(GUARD, GH_TOKEN="t", NUMBER="5", PR_URL=URL, HEAD_SHA="abc")
+    result = native.run(GUARD, GH_TOKEN="t", NUMBER="5", PR_URL=URL, HEAD_SHA="abc", AUTHOR=BOT)
 
     assert result.returncode != 0
+    assert not (native.temp / "output").exists()
+    assert "repos/o/r/pulls/5/files" in [call.path for call in native.gh.calls()]
+
+
+def test_the_guard_passes_a_pull_request_of_a_person_with_no_call(native: Workflow) -> None:
+    # The token of a pull request from a fork cannot write, so the guard must not try.
+    result = guard(native, file(WORKFLOW_FILE), author="someone")
+
+    assert result.returncode == 0, result.stderr
+    assert verdict(native) == "safe=false"
+    assert native.gh.calls() == []
+    assert native.merges() == []
+
+
+def test_the_guard_fails_when_it_cannot_turn_auto_merge_off_on_a_hold(native: Workflow) -> None:
+    native.gh.set_state(pr_fail=[URL])
+
+    result = guard(native, file(WORKFLOW_FILE))
+
+    assert result.returncode != 0
+    assert native.merges() == [["pr", "merge", "--disable-auto", URL]]
     assert not (native.temp / "output").exists()
 
 

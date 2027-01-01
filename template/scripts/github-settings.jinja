@@ -20,7 +20,7 @@
 
 AUTOMERGE={{ automerge }}
 # The checks that the ruleset requires. Each one is the name of a job in .github/workflows.
-REQUIRED_CHECKS="{% if languages %}file-length {% endif %}markdownlint links prose pull-request-title{% if "python" in languages %} python-lint python-typecheck python-test{% endif %}"
+REQUIRED_CHECKS="{% if languages %}file-length {% endif %}markdownlint links prose pull-request-title{% if "python" in languages %} python-lint python-typecheck python-test{% endif %}{% if automerge == "native" %} guard{% endif %}"
 LABELS="needs-triage needs-info ready-for-agent ready-for-human wontfix"
 # The ID of GitHub Actions. Only that app can post a required check.
 ACTIONS_APP_ID=15368
