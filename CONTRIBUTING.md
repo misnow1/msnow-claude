@@ -180,6 +180,7 @@ A repeatable change gives the same result on each run, and someone else can run 
 - A change to docs or config needs no test.
 - A change to the template reaches other repos only after a new version tag. Tag it when other repos need the change. The user approves each tag.
 - [ADR 0006](docs/adr/0006-plugin-and-plain-template.md) sets the direction, and issue #33 is the spec.
+- This repo has one domain context: one `GLOSSARY.md` and `docs/adr/` at the repo root.
 
 ## Project memory
 
