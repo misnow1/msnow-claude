@@ -406,13 +406,19 @@ def setup_uv_versions(workflows: Path) -> dict[str, str | None]:
     return versions
 
 
+def image_uv_version(dockerfile: Path) -> str:
+    """The uv version in the tag of the uv image of a Dockerfile."""
+    text = dockerfile.read_text()
+    image = re.search(r"^FROM ghcr\.io/astral-sh/uv:(\d+\.\d+\.\d+)-", text, re.MULTILINE)
+    assert image, f"{dockerfile} has no uv image with a version in its tag"
+    return image.group(1)
+
+
 def test_the_image_and_each_workflow_use_the_same_uv_version(
     tmp_path: Path, released: FixtureTemplate
 ) -> None:
     target = rendered_repo(tmp_path, released, ["python"])
-    dockerfile = (target / "Dockerfile.test").read_text()
-    image = re.search(r"^FROM ghcr\.io/astral-sh/uv:(\d+\.\d+\.\d+)-", dockerfile, re.MULTILINE)
-    assert image, "Dockerfile.test has no uv image with a version in its tag"
+    image_version = image_uv_version(target / "Dockerfile.test")
 
     versions = {
         f"template/{key}": version
@@ -424,4 +430,6 @@ def test_the_image_and_each_workflow_use_the_same_uv_version(
 
     assert any(key.startswith("template/") for key in versions)
     assert any(key.startswith("ci/") for key in versions)
-    assert versions == dict.fromkeys(versions, image.group(1))
+    # This entry comes after the guards, so it cannot stand in for a setup-uv step of this repo.
+    versions["ci/Dockerfile.test"] = image_uv_version(REPO_ROOT / "Dockerfile.test")
+    assert versions == dict.fromkeys(versions, image_version)
