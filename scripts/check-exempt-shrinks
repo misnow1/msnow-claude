@@ -1,0 +1,71 @@
+#!/bin/sh
+# Fail when a change adds an entry to an exempt list.
+#
+# Usage: check-exempt-shrinks BASE LIST
+#
+# LIST is a file in the current directory, one path on each line. Blank lines and lines that start
+# with # do not count, and a leading ./ does not matter. BASE is the commit to compare with. CI
+# gives the base of the pull request. The check reads the list from the working tree, so it also
+# sees a change that is not committed.
+#
+# - An empty BASE or a BASE of zeros has no commit to compare with. The check passes. A push of a
+#   new branch has such a BASE.
+# - A BASE that is not a commit in this clone fails. A shallow clone must not pass in silence.
+# - A BASE with no LIST passes, because the change creates the list for the first time.
+# - A deleted LIST passes.
+
+usage() {
+    echo "usage: check-exempt-shrinks BASE LIST" >&2
+    exit 2
+}
+
+[ $# -eq 2 ] || usage
+base=$1
+list=$2
+case $base in -*) usage ;; esac
+case $list in '' | -*) usage ;; esac
+
+case $base in
+    '') base= ;;
+    *[!0]*) ;;
+    *) base= ;;
+esac
+if [ -z "$base" ]; then
+    echo "$list: no base commit to compare with, skipped"
+    exit 0
+fi
+
+# The entries of a list on standard input, one on each line, with no leading ./.
+entries() {
+    sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^#/d' -e '/^$/d' -e 's|^\./||'
+}
+
+if ! sha=$(git rev-parse --verify --quiet "$base^{commit}"); then
+    echo "$base: not a commit in this clone. The clone may be shallow, or a force-push may have removed the commit."
+    exit 1
+fi
+
+if ! git cat-file -e "$sha:$list" 2>/dev/null; then
+    if [ -f "$list" ]; then
+        echo "$list: the base has no list, so this change creates it"
+    else
+        echo "$list: no list in the base and none in this change, nothing to compare"
+    fi
+    exit 0
+fi
+[ -f "$list" ] || exit 0
+
+old=$(git show "$sha:$list") || exit 1
+old=$(printf '%s\n' "$old" | entries)
+new=$(entries <"$list")
+
+added=$(printf '%s\n' "$new" | while IFS= read -r entry; do
+    [ -z "$entry" ] && continue
+    printf '%s\n' "$old" | grep -F -x -q -e "$entry" ||
+        printf '%s: added to %s. The list can only shrink.\n' "$entry" "$list"
+done)
+
+if [ -n "$added" ]; then
+    printf '%s\n' "$added"
+    exit 1
+fi

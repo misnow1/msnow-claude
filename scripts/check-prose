@@ -1,0 +1,90 @@
+#!/bin/sh
+# Fail when a Markdown file has a hard finding of the STE linter.
+#
+# Usage: check-prose FILE...
+#
+# scripts/ste-lint runs the linter on each file. Only hard findings fail. Advisory findings never
+# do.
+#
+# The file .prose-lint-exempt in the current directory lists old files that may keep hard findings.
+# One path from the repo root on each line. Blank lines and lines that start with # do not count.
+# The list can only shrink. A listed file with no hard finding, or that is gone, fails the check.
+# check-exempt-shrinks fails a change that adds a line.
+#
+# The linter exits 1 for a hard finding. A Python crash also exits 1. So status 1 counts as a
+# finding only when the output has the summary line of the linter, with at least one hard finding.
+# Any other result is a failure of the linter, and it fails the file, listed or not.
+
+usage() {
+    echo "usage: check-prose FILE..." >&2
+    exit 2
+}
+
+[ $# -ge 1 ] || usage
+
+EXEMPT_FILE=.prose-lint-exempt
+REMOVE="Remove its line from $EXEMPT_FILE"
+SUMMARY='^[0-9]+ findings \([1-9][0-9]* hard,'
+nl='
+'
+
+# The entries of the exempt list, one on each line, with no leading ./. Empty with no list.
+exempt=
+if [ -f "$EXEMPT_FILE" ]; then
+    exempt=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^#/d' -e '/^$/d' \
+        -e 's|^\./||' -- "$EXEMPT_FILE")
+fi
+
+# Succeed when the path is on the exempt list. A leading ./ does not matter.
+is_exempt() {
+    [ -n "$exempt" ] && printf '%s\n' "$exempt" | grep -F -x -q -e "${1#./}"
+}
+
+failed=0
+
+# A listed path that is not a file cannot shrink the list by itself, so the check fails.
+missing=$(printf '%s\n' "$exempt" | while IFS= read -r entry; do
+    [ -z "$entry" ] || [ -f "$entry" ] ||
+        printf '%s: listed in %s, but the file does not exist\n' "$entry" "$EXEMPT_FILE"
+done)
+if [ -n "$missing" ]; then
+    printf '%s\n' "$missing"
+    failed=1
+fi
+
+for file in "$@"; do
+    case $file in
+        *"$nl"*)
+            printf '%s: the path has a newline, which this check cannot handle\n' "$file"
+            failed=1
+            continue
+            ;;
+    esac
+    [ -f "$file" ] || continue
+    output=$(sh scripts/ste-lint -- "$file" 2>&1)
+    status=$?
+    case $status in
+        0)
+            if is_exempt "$file"; then
+                printf '%s: no hard finding. %s\n' "$file" "$REMOVE"
+                failed=1
+            fi
+            ;;
+        1)
+            if ! printf '%s\n' "$output" | grep -E -q -e "$SUMMARY"; then
+                printf '%s: the STE linter failed (status 1)\n%s\n' "$file" "$output"
+                failed=1
+            elif is_exempt "$file"; then
+                printf '%s: exempt, has hard findings\n' "$file"
+            else
+                printf '%s\n' "$output"
+                failed=1
+            fi
+            ;;
+        *)
+            printf '%s: the STE linter failed (status %s)\n%s\n' "$file" "$status" "$output"
+            failed=1
+            ;;
+    esac
+done
+exit $failed

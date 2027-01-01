@@ -7,7 +7,7 @@ requires-python = ">=3.13"
 dependencies = []
 
 [dependency-groups]
-dev = ["copier>=9.19,<9.20", "mypy>=2.4,<3", "pytest>=9.2,<10", "pyyaml>=6,<7", "ruff>=0.17,<0.18", "types-pyyaml>=6,<7"]
+dev = ["copier>=9.19,<9.20", "mypy>=2.4,<3", "pytest>=9.2,<10", "pytest-cov>=7,<8", "pyyaml>=6,<7", "ruff>=0.17,<0.18", "types-pyyaml>=6,<7"]
 
 [tool.uv]
 required-version = ">=0.9.30"

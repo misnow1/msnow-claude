@@ -1,0 +1,72 @@
+#!/bin/sh
+# Run the STE linter ste-lint.py of andrewthetechie/andrew-skills. Download the pinned file when the
+# cache has none.
+#
+# Usage: ste-lint [LINTER ARGUMENT...]
+#
+# The exit status of the linter reaches the caller: 0 for no hard finding, 1 for a hard finding, 2
+# for a usage error or a file that it cannot read. The status 3 means that this script could not
+# install the linter. A download that fails, a machine with no sha256 tool and a wrong sum each give
+# 3 and leave no file. check-prose uses the difference.
+#
+# The file is the one that the andrewthetechie/andrew-skills repo on GitHub has at the commit below.
+# The script checks its sha256 against SUM, so a changed download fails. The linter runs on Python
+# 3.13 through uv.
+#
+# The cache is $PRE_COMMIT_HOME, or $XDG_CACHE_HOME/pre-commit, or ~/.cache/pre-commit. The folder
+# ste-lint-COMMIT inside it holds the file. `pre-commit clean` removes it, and the next run
+# downloads it again.
+#
+# To move to a new linter, change COMMIT and SUM together. Take the sum from the file at that
+# commit, and check it against the file that you download. The `unslop` install command in
+# CONTRIBUTING.md names the same commit, so change it there too.
+#
+# The linter prints the text that it finds, which can be an em dash. A locale such as Latin-1 cannot
+# encode it. Python then exits 1 with no summary line, so the output is always UTF-8.
+
+COMMIT=a1512fadb4b94deca8251222a5378266aa84e3f7
+SUM=05fe180516a27187551bdcbe8e8663dcc5dd019fc651ba54c2a0c75254180cd1
+URL=https://raw.githubusercontent.com/andrewthetechie/andrew-skills/$COMMIT/skills/unslop/scripts/ste-lint.py
+
+cache=${PRE_COMMIT_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pre-commit}/ste-lint-$COMMIT
+linter=$cache/ste-lint.py
+
+# Print the sha256 of a file. Fail when the machine has no tool for it.
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum -- "$1" | cut -d ' ' -f 1
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 -- "$1" | cut -d ' ' -f 1
+    else
+        echo "ste-lint: no sha256sum or shasum on this machine, so the download cannot be checked" >&2
+        return 1
+    fi
+}
+
+# Download the file, check its sum, and move it into the cache. A failure leaves no file.
+install_linter() {
+    tmp=$(mktemp -d) || return 1
+    trap 'rm -rf "$tmp"' EXIT
+    if ! curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/ste-lint.py" "$URL"; then
+        echo "ste-lint: the download of $URL failed" >&2
+        return 1
+    fi
+    actual=$(sha256 "$tmp/ste-lint.py") || return 1
+    if [ "$actual" != "$SUM" ]; then
+        echo "ste-lint: checksum mismatch for $URL: expected $SUM, got $actual" >&2
+        return 1
+    fi
+    mkdir -p "$cache" || return 1
+    # Move in two steps, so a second run never sees a half-written file. The temp file is in the
+    # cache folder, so the last move stays on one file system.
+    part=$(mktemp "$cache/ste-lint.XXXXXX") || return 1
+    if ! mv "$tmp/ste-lint.py" "$part" || ! mv "$part" "$linter"; then
+        rm -f "$part"
+        return 1
+    fi
+}
+
+if [ ! -f "$linter" ]; then
+    (install_linter) || exit 3
+fi
+exec env PYTHONIOENCODING=utf-8 uv run --no-project --python 3.13 -- python "$linter" "$@"

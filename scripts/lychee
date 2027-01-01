@@ -1,0 +1,87 @@
+#!/bin/sh
+# Run lychee 0.24.2. Download the release build for this machine when the cache has none.
+#
+# Usage: lychee [LYCHEE ARGUMENT...]
+#
+# The script checks the sha256 of the download against the sum that is pinned below. A changed or
+# corrupt release fails and leaves no binary. The Linux builds are static (musl), so they run on
+# any distribution.
+#
+# The cache is $PRE_COMMIT_HOME, or $XDG_CACHE_HOME/pre-commit, or ~/.cache/pre-commit. The folder
+# lychee-0.24.2 inside it holds one binary for each target. `pre-commit clean` removes it, and the
+# next run downloads it again.
+#
+# To move to a new version, change VERSION and all four sums together. Take each sum of the file
+# lychee-TARGET.tar.gz from the release page, and check it against the file that you download.
+
+VERSION=0.24.2
+RELEASE=https://github.com/lycheeverse/lychee/releases/download/lychee-v$VERSION
+
+system=$(uname -s)
+machine=$(uname -m)
+case "$system $machine" in
+    "Linux x86_64")
+        target=x86_64-unknown-linux-musl
+        sum=73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5
+        ;;
+    "Linux aarch64" | "Linux arm64")
+        target=aarch64-unknown-linux-musl
+        sum=5d0b0e3aeab240f41920c633a6eaf97599be6eedda034b36e858ede7dba5e535
+        ;;
+    "Darwin arm64")
+        target=aarch64-apple-darwin
+        sum=c9d3740ea2d891854d37116c9fba840f37b6e7c89d330e7db84ac333631c4977
+        ;;
+    "Darwin x86_64")
+        target=x86_64-apple-darwin
+        sum=887503a9cff667d322b8d0892b40bf49976eb9507af8483220a3706cdad55978
+        ;;
+    *)
+        echo "lychee: no pinned lychee build for $system $machine" >&2
+        exit 1
+        ;;
+esac
+
+cache=${PRE_COMMIT_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/pre-commit}/lychee-$VERSION/$target
+binary=$cache/lychee
+
+# Print the sha256 of a file. Fail when the machine has no tool for it.
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum -- "$1" | cut -d ' ' -f 1
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 -- "$1" | cut -d ' ' -f 1
+    else
+        echo "lychee: no sha256sum or shasum on this machine, so the download cannot be checked" >&2
+        return 1
+    fi
+}
+
+# Download the build, check its sum, and move the binary into the cache. A failure leaves no binary.
+install_binary() {
+    tmp=$(mktemp -d) || return 1
+    trap 'rm -rf "$tmp"' EXIT
+    if ! curl --proto '=https' --tlsv1.2 -fsSL -o "$tmp/lychee.tar.gz" "$RELEASE/lychee-$target.tar.gz"; then
+        echo "lychee: the download of $RELEASE/lychee-$target.tar.gz failed" >&2
+        return 1
+    fi
+    actual=$(sha256 "$tmp/lychee.tar.gz") || return 1
+    if [ "$actual" != "$sum" ]; then
+        echo "lychee: checksum mismatch for lychee-$target.tar.gz: expected $sum, got $actual" >&2
+        return 1
+    fi
+    tar -xzf "$tmp/lychee.tar.gz" -C "$tmp" "lychee-$target/lychee" || return 1
+    mkdir -p "$cache" || return 1
+    # Move in two steps, so a second run never sees a half-written binary. The temp file is in the
+    # cache folder, so the last move stays on one file system.
+    part=$(mktemp "$cache/lychee.XXXXXX") || return 1
+    if ! mv "$tmp/lychee-$target/lychee" "$part" || ! mv "$part" "$binary"; then
+        rm -f "$part"
+        return 1
+    fi
+}
+
+if [ ! -x "$binary" ]; then
+    (install_binary) || exit 1
+fi
+exec "$binary" "$@"

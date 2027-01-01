@@ -1,5 +1,7 @@
-target-version = "py313"
 line-length = 100
+# Ruff reads the target version from requires-python in pyproject.toml.
+# These folders hold code that the project does not own. The file-length hook skips them too.
+extend-exclude = ["vendor", "_vendor", "third_party", "node_modules"]
 
 [lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "C90"]

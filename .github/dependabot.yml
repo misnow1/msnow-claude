@@ -1,0 +1,70 @@
+# Weekly updates. Each ecosystem has one group for patch updates and one for minor updates.
+# A major update gets its own pull request, so a held major does not block the others.
+# Patch updates merge without a person. See the workflow for the automerge answer of this repo.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      github-actions-patch:
+        patterns: ["*"]
+        update-types: [patch]
+      github-actions-minor:
+        patterns: ["*"]
+        update-types: [minor]
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      pre-commit-patch:
+        patterns: ["*"]
+        update-types: [patch]
+      pre-commit-minor:
+        patterns: ["*"]
+        update-types: [minor]
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      uv-patch:
+        patterns: ["*"]
+        update-types: [patch]
+      uv-minor:
+        patterns: ["*"]
+        update-types: [minor]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      docker-patch:
+        patterns: ["*"]
+        update-types: [patch]
+      docker-minor:
+        patterns: ["*"]
+        update-types: [minor]
+    ignore:
+      # The uv version of Dockerfile.test must match the setup-uv version of the workflows.
+      # Dependabot cannot change the workflows in the same pull request, so uv moves through
+      # copier update. Dependabot still refreshes the digest of the same tag.
+      - dependency-name: "*astral-sh/uv"
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch

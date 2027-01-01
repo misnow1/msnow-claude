@@ -1,0 +1,60 @@
+minimum_pre_commit_version: "4.4.0"
+default_install_hook_types: [pre-commit, commit-msg]
+repos:
+  - repo: local
+    hooks:
+      - id: length
+        name: file length
+        stages: [pre-commit]
+        language: golang
+        language_version: 1.26.4
+        additional_dependencies: ["github.com/boyter/scc/v4@v4.1.0"]
+        entry: sh scripts/check-file-length
+        args: ["--limit", "500"]
+        exclude: '(^|/)(_?vendor|third_party|node_modules)/'
+        types_or: [python, pyi]
+      - id: links
+        name: links
+        stages: [pre-commit]
+        language: unsupported
+        entry: sh scripts/lychee
+        args: ["--offline", "--no-progress", "--root-dir", "."]
+        files: '\.md$'
+        exclude: '(^|/)(_?vendor|third_party|node_modules)/'
+        require_serial: true
+      - id: prose
+        name: prose
+        stages: [pre-commit]
+        language: unsupported
+        entry: sh scripts/check-prose
+        files: '\.md$'
+        exclude: '(^|/)(_?vendor|third_party|node_modules)/'
+        require_serial: true
+      - id: python-lint
+        name: python lint
+        stages: [pre-commit]
+        language: unsupported
+        entry: make python-lint
+        pass_filenames: false
+        types_or: [python, pyi]
+      - id: python-format
+        name: python format
+        stages: [pre-commit]
+        language: unsupported
+        entry: make python-format
+        pass_filenames: false
+        types_or: [python, pyi]
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: f9ea9a3fc0aa417e7aa0eef0d2477acbc75278c3  # frozen: v0.25.0
+    hooks:
+      - id: markdownlint-cli2
+        alias: markdownlint
+        language_version: 24.24.0
+        files: '\.md$'
+        exclude: '(^|/)(_?vendor|third_party|node_modules)/'
+        stages: [pre-commit]
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: 33b50eb042bee26eac0ee96ad84aa9c1b4dccdd8  # frozen: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]

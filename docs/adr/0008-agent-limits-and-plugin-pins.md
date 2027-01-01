@@ -30,3 +30,5 @@ A bump of the pin is a change to the template. Dependabot cannot update it, and 
 Changed by ADR 0011 on 2026-12-27: the marketplace of `msnow-claude` still has no pin. The template pins one file of this repo, `ste-lint.py`, to a commit and a sha256.
 
 Changed by ADR 0012 on 2026-12-28: the template downloads `ste-lint.py` from `andrewthetechie/andrew-skills` and not from this repo. It still pins the file to a commit and a sha256.
+
+Changed by ticket #39 on 2026-12-31: the preference for a tool is now in `CONTRIBUTING.md` of this repo, and `CLAUDE.md` only imports `AGENTS.md`.
