@@ -2,13 +2,13 @@
 
 Development standards for my repos. The repo holds a Copier template in `template/` and a Claude Code plugin in `plugins/msnow/`. Issue #33 is the spec, and `docs/adr/0006-plugin-and-plain-template.md` records the decision.
 
-To render the template into a repo:
+To apply the template to a repo, run `/msnow:bootstrap` in Claude Code. The skill works in a fresh clone, merges the files that the project already has, reviews the diff and opens the pull request. Or render the template by hand:
 
 ```sh
-uvx copier copy --vcs-ref HEAD gh:misnow1/msnow-claude TARGET
+uvx copier copy gh:misnow1/msnow-claude TARGET
 ```
 
-Use `--vcs-ref HEAD` for now, because the tag `v0.1.0` is the old layout. Ticket #39 tags `v0.2.0`. Until then, run `copier update --vcs-ref HEAD` in a repo that you rendered this way. After that tag, Copier picks the newest tag. Copier keeps the edits that the repo made. An update that moves the pin of the STE linter can need doc fixes.
+A plain command picks the newest version tag, so a change to the template reaches other repos only after a new tag. Run `uvx copier update` for a later version. Copier keeps the edits that the repo made. An update that moves the pin of the STE linter can need doc fixes.
 
 The template gives each repo a `Makefile` with one `check` entry point for the static checks, a pre-commit config and a file-length check. A repo with a language also gets the CI workflow `file-length.yml`. A repo with no language has no CI job for the length check, because the check matches no file. `docs/adr/0005-file-length-with-scc-in-pre-commit.md` explains the check.
 
@@ -53,6 +53,7 @@ claude plugin install mattpocock-skills@mattpocock --scope project
 
 The plugin `msnow` holds these parts:
 
+- The `bootstrap` skill. It applies the template to a repo or updates it, and runs `scripts/github-settings` after the merge.
 - The `review` skill. It starts three reviewers in parallel on a plan or a diff: standards, spec and correctness.
 - The agents `standards-reviewer`, `spec-reviewer`, `correctness-reviewer` and `issue-reviewer`. Each sets `model: opus` and has no Edit, Write or NotebookEdit tool. Each can still run Bash. Its prompt asks it to use Bash only to read (ADR 0006).
 

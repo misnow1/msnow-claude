@@ -48,3 +48,5 @@ Changed by ADR 0011 on 2026-12-26: the checks `markdownlint` and `links` have no
 Changed by ADR 0012 on 2026-12-28: the plugin no longer holds `unslop`. Each person installs the skill from its upstream repo.
 
 Changed by ADR 0011 on 2026-12-30: the ruleset also requires `pull-request-title`. Its workflow is neither the shared workflow nor a language workflow.
+
+Changed by ticket #39 on 2026-12-30: Copier runs in a fresh clone of the target repo. It overwrites and deletes files with no check for ignored files or for local edits that Git hides.

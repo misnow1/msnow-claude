@@ -88,13 +88,24 @@ def test_contributing_lists_the_prerequisites_before_the_first_section(rendered:
     assert ("Docker" in intro) == ("python" in rendered.languages)
 
 
-def test_contributing_gives_the_update_command_and_the_downgrade_note(rendered: Rendered) -> None:
+def test_contributing_gives_the_update_command(rendered: Rendered) -> None:
     text = section(rendered.text("CONTRIBUTING.md"), "Update from the template")
 
-    assert "uvx copier update --vcs-ref HEAD --defaults" in text
-    # A plain update fails with a downgrade error until the template has a newer version tag.
-    assert "downgrade" in text
+    assert "uvx copier update --defaults" in text
+    assert "downgrade" not in text
+    # Copier overwrites and deletes files with no check for ignored files, so a clone is safer.
+    assert "ignored" in text
+    assert "fresh clone" in text
     assert text.index("Commit") < text.index("uvx copier update")
+
+
+def test_no_template_file_and_no_readme_line_passes_vcs_ref() -> None:
+    # After the tag v0.2.0, a plain command picks the right version.
+    files = [p for p in (REPO_ROOT / "template").rglob("*") if p.is_file()]
+
+    holding = [p for p in [*files, REPO_ROOT / "README.md"] if "--vcs-ref" in p.read_text()]
+
+    assert holding == []
 
 
 def test_contributing_gives_the_steps_to_add_python_in_order(rendered: Rendered) -> None:

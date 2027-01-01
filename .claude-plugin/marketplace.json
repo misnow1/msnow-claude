@@ -1,12 +1,12 @@
 {
   "name": "msnow-claude",
   "owner": { "name": "misnow1" },
-  "description": "My Claude Code plugin: the review skill and the reviewer agents.",
+  "description": "My Claude Code plugin: the bootstrap and review skills and the reviewer agents.",
   "plugins": [
     {
       "name": "msnow",
       "source": "./plugins/msnow",
-      "description": "My review skill and reviewer agents for Claude Code."
+      "description": "My bootstrap and review skills and reviewer agents for Claude Code."
     }
   ]
 }

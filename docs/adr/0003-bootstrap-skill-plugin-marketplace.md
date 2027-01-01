@@ -5,3 +5,5 @@ This repo is also a Claude Code plugin marketplace. The marketplace holds one pl
 Changed by ADR 0006 on 2026-12-25: the plugin also holds the review skill, the reviewer agents, the issue reviewer and `unslop`. The template replaces the command, so the skill runs `copier` and no `uvx` command.
 
 Changed by ADR 0012 on 2026-12-28: the plugin no longer holds `unslop`. Each person installs the skill from its upstream repo.
+
+Changed by ticket #39 on 2026-12-30: the bootstrap skill runs `uvx copier`. The ban on `uvx` meant the old CLI, which ADR 0006 removed.
