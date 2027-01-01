@@ -11,8 +11,8 @@ name: Dependabot auto-merge
 # rule script, and the write job needs it (needs: guard). It also holds a pull request with a
 # commit of a person, because the metadata step reads the first commit only.
 #
-# The ruleset requires the guard check, so auto-merge cannot merge a new head before the guard has
-# turned it off. GitHub counts a skipped job as a success, so the guard has no job-level `if`. It
+# The ruleset requires the guard check, so auto-merge cannot merge a new head before the guard
+# passes. The guard turns auto-merge off for a head that it holds. GitHub counts a skipped job as a success, so the guard has no job-level `if`. It
 # passes a pull request of a person at once.
 
 on:

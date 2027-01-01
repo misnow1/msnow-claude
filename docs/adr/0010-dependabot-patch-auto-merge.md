@@ -24,9 +24,9 @@ It amends ADR 0007. That ADR says that the tag of the uv image lets Dependabot f
 - `gh pr merge --auto` merges a clean pull request at once. So the `auto-merge` job first reads `rules/branches/<base>`. When no rule requires a status check, it holds the pull request. This covers a repo where nobody has run `scripts/github-settings` yet.
 - The job passes `--match-head-commit`, with the commit that the metadata step read. A newer head does not inherit the decision.
 - A held pull request gets `gh pr merge --disable-auto`. A last step with `if: failure()` in each job does the same. GitHub keeps auto-merge on when Dependabot pushes a new head. So the guard of the new head must turn it off.
-- The ruleset requires the `guard` check. So a new head cannot merge until the guard has turned auto-merge off. The `guard` job has no job-level `if`, because GitHub counts a skipped job as a success. For a pull request of a person it sets `safe` to `false` and passes with no call.
+- The ruleset requires the `guard` check. So a new head cannot merge before the guard passes, and the guard turns auto-merge off for a head that it holds. The `guard` job has no job-level `if`, because [GitHub counts a skipped job as a success](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks). For a pull request of a person it sets `safe` to `false` and passes with no call.
 - A hold that turns auto-merge off passes the guard, so a person can merge the held pull request. The guard fails when `gh pr merge --disable-auto` fails on a hold. It also fails when it cannot read the head, the commits or the files. A guard that cannot read the pull request must not pass. A person then runs the job again.
-- A repo that changes its answer from `sweep` to `native` has open pull requests with no `guard` check. Each one waits until a new push or a reopen.
+- A repo that changes its answer from `sweep` to `native` has open pull requests with no `guard` check. Each one waits until a new push or a reopen. We did not test this.
 - The merge uses `GITHUB_TOKEN`. GitHub does not start the push workflows for a push by that token. So the push to the default branch has no CI run of its own. We accept this, because the pull request already passed the same checks.
 
 ## The sweep path
@@ -58,7 +58,7 @@ It amends ADR 0007. That ADR says that the tag of the uv image lets Dependabot f
 ## Limits we accept
 
 - A digest refresh of the uv image has no update type. The workflows hold it, and a person merges it.
-- The `auto-merge` job holds a head with an update that is not a patch. It runs after the guard, and a failed `--disable-auto` there does not fail a check. So a pull request with auto-merge on, whose new head gains a minor update, can merge first. This can happen when the guard is the last required check to finish.
+- The `auto-merge` job holds a head with an update that is not a patch. It runs after the guard, and a failed `--disable-auto` there does not fail a check. So a pull request with auto-merge on, whose new head gains a minor update, can merge first. This can happen when the last required check finishes before that job turns auto-merge off, or when that call fails.
 - The sweep needs a token that expires. Someone must create a new one before the date.
 - The `workflow_run` trigger may not give the secret to a run that a Dependabot pull request caused. The live check did not settle this. The schedule still sweeps every six hours.
 - The sweep reads the first 100 open pull requests of the default branch.

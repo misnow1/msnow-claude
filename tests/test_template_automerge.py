@@ -152,7 +152,7 @@ def test_the_step_after_a_failure_turns_auto_merge_off(native: Workflow) -> None
     assert native.merges() == [["pr", "merge", "--disable-auto", URL]]
 
 
-# --- Native guard: hold a pull request that changes the auto-merge files ---
+# --- Native guard: decide whether a pull request is safe to merge, and hold it if not ---
 
 GUARD = "Decide whether the pull request is safe to merge"
 WORKFLOW_FILE = ".github/workflows/dependabot-auto-merge.yml"
