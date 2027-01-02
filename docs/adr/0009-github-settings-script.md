@@ -61,3 +61,5 @@ Changed by ticket #55 on 2026-12-27: the ruleset requires `file-length` only for
 Changed by ADR 0011 on 2026-12-27: the ruleset also requires `prose`, a job of the shared workflow.
 
 Changed by ADR 0011 on 2026-12-30: the ruleset also requires `pull-request-title`, a job of the workflow `Pull request title`.
+
+Changed by ticket #51 on 2027-01-01: with the answer `native`, the ruleset also requires `guard`, a job of the workflow `Dependabot auto-merge`. So a change of the `automerge` answer changes the required checks too. Run the script again after such a change.

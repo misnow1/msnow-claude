@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from conftest import FixtureTemplate
 from gh_stub import Call, GhStub
-from pipeline_support import REQUIRED_CHECKS, rendered_repo
+from pipeline_support import BASE_CHECKS, expected_checks, rendered_repo
 
 R = "repos/o/r"
 PLAN_LIMIT = "Upgrade to GitHub Pro or make this repository public to enable this feature."
@@ -237,11 +237,12 @@ def test_a_security_setting_that_the_plan_does_not_allow_is_skipped_and_the_rest
     assert bodies(run.gh.calls(), "POST", f"{R}/rulesets")
 
 
-@pytest.mark.parametrize("name", list(REQUIRED_CHECKS))
+@pytest.mark.parametrize("automerge", ["native", "sweep"])
+@pytest.mark.parametrize("name", list(BASE_CHECKS))
 def test_the_ruleset_has_every_rule_and_requires_the_checks(
-    settings: SettingsFactory, name: str
+    settings: SettingsFactory, name: str, automerge: str
 ) -> None:
-    run = settings(languages=[] if name == "none" else [name])
+    run = settings(languages=[] if name == "none" else [name], automerge=automerge)
 
     run.apply()
 
@@ -266,7 +267,7 @@ def test_the_ruleset_has_every_rule_and_requires_the_checks(
     checks = rules["required_status_checks"]
     assert checks["strict_required_status_checks_policy"] is False
     assert checks["required_status_checks"] == [
-        {"context": check, "integration_id": 15368} for check in REQUIRED_CHECKS[name]
+        {"context": check, "integration_id": 15368} for check in expected_checks(name, automerge)
     ]
 
 
